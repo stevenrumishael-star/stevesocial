@@ -1,25 +1,20 @@
 import streamlit as st
+from supabase import create_client
 from datetime import datetime
 
 st.set_page_config(page_title="SteveSocial", page_icon="💬")
 
-# --- 1. INITIALIZE MEMORY (USERS & POSTS) ---
-if "users" not in st.session_state:
-    st.session_state.users = {"steve": "1234"}
+# --- 1. CONNECT TO SUPABASE DATABASE ---
+@st.cache_resource
+def init_supabase():
+    url = st.secrets["SUPABASE_URL"]
+    key = st.secrets["SUPABASE_KEY"]
+    return create_client(url, key)
+
+supabase = init_supabase()
 
 if "logged_in_user" not in st.session_state:
     st.session_state.logged_in_user = None
-
-if "posts" not in st.session_state:
-    st.session_state.posts = [
-        {
-            "user": "steve",
-            "time": "10:30 AM",
-            "text": "Welcome to SteveSocial! 🚀",
-            "likes": 2,
-            "comments": ["amina: Congrats Steve! 🔥"]
-        }
-    ]
 
 # --- 2. LOGIN & SIGN-UP SCREEN ---
 if st.session_state.logged_in_user is None:
@@ -32,37 +27,30 @@ if st.session_state.logged_in_user is None:
         if st.button("Login", type="primary"):
             clean_user = login_user.strip().lower()
             clean_pass = login_pass.strip()
-            # Match regardless of capitalization in memory
-            matched = False
-            for saved_user, saved_pass in st.session_state.users.items():
-                if saved_user.strip().lower() == clean_user and saved_pass == clean_pass:
-                    st.session_state.logged_in_user = clean_user
-                    matched = True
-                    break
-            if matched:
+            res = supabase.table("users").select("*").eq("username", clean_user).eq("password", clean_pass).execute()
+            if len(res.data) > 0:
+                st.session_state.logged_in_user = clean_user
                 st.rerun()
             else:
-                st.error(f"Login failed for '{clean_user}'. Available users: {list(st.session_state.users.keys())}")
+                st.error("Wrong username or password.")
 
     with tab2:
         new_user = st.text_input("Choose a Username", key="new_user")
         new_pass = st.text_input("Choose a Password", type="password", key="new_pass")
         if st.button("Sign Up"):
             clean_new = new_user.strip().lower()
-            if clean_new == "" or new_pass.strip() == "":
+            clean_new_pass = new_pass.strip()
+            if clean_new == "" or clean_new_pass == "":
                 st.warning("Please fill in both fields.")
-            elif clean_new in [u.lower() for u in st.session_state.users]:
-                st.error("That username is already taken.")
             else:
-                st.session_state.users[clean_new] = new_pass.strip()
-                st.success("Account created! Switch to the Login tab to enter.")
+                existing = supabase.table("users").select("*").eq("username", clean_new).execute()
+                if len(existing.data) > 0:
+                    st.error("That username is already taken.")
+                else:
+                    supabase.table("users").insert({"username": clean_new, "password": clean_new_pass}).execute()
+                    st.success("Account created! Switch to the Login tab to enter.")
 
-    st.divider()
-    if st.button("🔄 Reset App Memory"):
-        st.session_state.clear()
-        st.rerun()
-
-# --- 3. MAIN SOCIAL FEED (ONLY VISIBLE WHEN LOGGED IN) ---
+# --- 3. MAIN SOCIAL FEED (SYNCED ACROSS ALL PHONES) ---
 else:
     col_title, col_logout = st.columns([4, 1])
     col_title.title(f"💬 Hi, @{st.session_state.logged_in_user}")
@@ -70,42 +58,44 @@ else:
         st.session_state.logged_in_user = None
         st.rerun()
 
-    # Create a new post
+    # Create a new post in Supabase
     with st.container(border=True):
         post_text = st.text_area("What's on your mind?", placeholder="Share something with friends...")
         if st.button("Post Update", type="primary"):
             if post_text.strip():
-                st.session_state.posts.insert(0, {
-                    "user": st.session_state.logged_in_user,
+                supabase.table("posts").insert({
+                    "username": st.session_state.logged_in_user,
                     "time": datetime.now().strftime("%I:%M %p"),
                     "text": post_text.strip(),
                     "likes": 0,
                     "comments": []
-                })
+                }).execute()
                 st.rerun()
 
     st.divider()
 
-    # Display Feed Cards
-    for i, post in enumerate(st.session_state.posts):
+    # Fetch all posts from Supabase (newest first)
+    posts_res = supabase.table("posts").select("*").order("id", desc=True).execute()
+
+    for post in posts_res.data:
+        post_id = post["id"]
         with st.container(border=True):
-            st.markdown(f"**@{post['user']}** • *{post['time']}*")
+            st.markdown(f"**@{post['username']}** • *{post['time']}*")
             st.write(post["text"])
 
-            if st.button(f"❤️ {post['likes']}", key=f"like_{i}"):
-                st.session_state.posts[i]["likes"] += 1
+            # Like button (updates Supabase)
+            if st.button(f"❤️ {post['likes']}", key=f"like_{post_id}"):
+                supabase.table("posts").update({"likes": post["likes"] + 1}).eq("id", post_id).execute()
                 st.rerun()
 
-            post_comments = post.get("comments", [])
+            # Comments section (updates Supabase)
+            post_comments = post.get("comments") or []
             with st.expander(f"💬 Comments ({len(post_comments)})"):
                 for comment in post_comments:
                     st.write(f"- {comment}")
-                reply = st.text_input("Write a comment...", key=f"reply_{i}")
-                if st.button("Reply", key=f"btn_reply_{i}"):
+                reply = st.text_input("Write a comment...", key=f"reply_{post_id}")
+                if st.button("Reply", key=f"btn_reply_{post_id}"):
                     if reply.strip():
-                        if "comments" not in st.session_state.posts[i]:
-                            st.session_state.posts[i]["comments"] = []
-                        st.session_state.posts[i]["comments"].append(
-                            f"{st.session_state.logged_in_user}: {reply.strip()}"
-                        )
+                        updated_comments = post_comments + [f"{st.session_state.logged_in_user}: {reply.strip()}"]
+                        supabase.table("posts").update({"comments": updated_comments}).eq("id", post_id).execute()
                         st.rerun()
