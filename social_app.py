@@ -63,7 +63,7 @@ supabase = init_supabase()
 if "logged_in_user" not in st.session_state:
     st.session_state.logged_in_user = None
 if "active_page" not in st.session_state:
-    st.session_state.active_page = "For You"
+    st.session_state.active_page = "Home"
 if "selected_hashtag" not in st.session_state:
     st.session_state.selected_hashtag = ""
 
@@ -80,7 +80,7 @@ def send_notification(recipient, actor, message):
 # --- 2. LOGIN, SIGN-UP & PASSWORD RESET SCREEN ---
 if st.session_state.logged_in_user is None:
     st.markdown("<h1 style='text-align: center;'>🎵 SteveSocial</h1>", unsafe_allow_html=True)
-    st.markdown("<p style='text-align: center; color: #AAAAAA;'>Watch, React, Vote, Share Stories & Chat</p>", unsafe_allow_html=True)
+    st.markdown("<p style='text-align: center; color: #AAAAAA;'>Watch, React, Vote, Explore & Chat</p>", unsafe_allow_html=True)
 
     tab1, tab2, tab3 = st.tabs(["🔑 Login", "✨ Create Account", "🔓 Reset Password"])
 
@@ -95,7 +95,7 @@ if st.session_state.logged_in_user is None:
                 res = supabase.table("users").select("*").eq("username", clean_user).eq("password", clean_pass).execute()
                 if len(res.data) > 0:
                     st.session_state.logged_in_user = clean_user
-                    st.session_state.active_page = "For You"
+                    st.session_state.active_page = "Home"
                     st.rerun()
                 else:
                     st.error("Wrong username or password.")
@@ -151,26 +151,23 @@ if st.session_state.logged_in_user is None:
                         else:
                             st.error("Incorrect security answer or empty password.")
 
-# --- 3. MAIN INTERACTIVE SUPER-APP ---
+# --- 3. MAIN 5-TAB SUPER-APP ---
 else:
     me = st.session_state.logged_in_user
 
     unread_msgs = len(supabase.table("messages").select("id").eq("receiver", me).eq("is_read", False).execute().data)
     unread_notifs = len(supabase.table("notifications").select("id").eq("recipient", me).eq("is_read", False).execute().data)
+    total_unread = unread_msgs + unread_notifs
+    inbox_label = f"💬 Inbox ({total_unread})" if total_unread > 0 else "💬 Inbox"
 
-    inbox_label = f"💬 ({unread_msgs})" if unread_msgs > 0 else "💬 Inbox"
-    notif_label = f"🔔 ({unread_notifs})" if unread_notifs > 0 else "🔔 Alerts"
-
-    # 7 Interactive Navigation Buttons
-    nav_cols = st.columns(7)
+    # 5 Clean Top-Level Navigation Buttons (Home, Explore, Create, Inbox, Me)
+    nav_cols = st.columns(5)
     pages = [
-        ("For You", "🔥 Feed"),
-        ("Following", "👥 Following"),
-        ("Explore", "🔍 Search"),
+        ("Home", "🏠 Home"),
+        ("Explore", "🔍 Explore"),
         ("Create", "➕ Create"),
-        ("Activity", notif_label),
         ("Inbox", inbox_label),
-        ("Profile", "👤 Profile"),
+        ("Me", "👤 Me"),
     ]
     for idx, (page_key, label) in enumerate(pages):
         btn_type = "primary" if st.session_state.active_page == page_key else "secondary"
@@ -179,9 +176,12 @@ else:
             st.rerun()
 
     st.divider()
-    all_users_data = supabase.table("users").select("username, bio, avatar_url, security_question").execute().data
+    all_users_data = supabase.table("users").select("username, bio, avatar_url, security_question, saved_posts, pinned_post_id").execute().data
     user_map = {u["username"]: u for u in all_users_data}
     all_usernames = list(user_map.keys())
+    my_info = user_map.get(me, {})
+    my_saved_ids = my_info.get("saved_posts") or []
+    my_pinned_id = my_info.get("pinned_post_id")
 
     following_res = supabase.table("follows").select("following").eq("follower", me).execute()
     my_following_list = [row["following"] for row in following_res.data]
@@ -197,13 +197,25 @@ else:
     def format_caption_with_hashtags(text):
         return re.sub(r"(#\w+)", r"<span style='color:#25F4EE; font-weight:bold;'>\1</span>", text)
 
-    def render_post(post, prefix):
+    def get_post_score(post):
+        return (
+            (post.get("likes") or 0)
+            + (post.get("fire_count") or 0)
+            + (post.get("haha_count") or 0)
+            + (post.get("clap_count") or 0)
+            + len(post.get("comments") or []) * 2
+        )
+
+    def render_post(post, prefix, is_pinned=False):
         post_id = post["id"]
         author = post["username"]
         author_info = user_map.get(author, {})
         avatar = author_info.get("avatar_url")
 
         with st.container(border=True):
+            if is_pinned:
+                st.caption("📌 **Pinned Highlight**")
+
             c_pic, c_name, c_act = st.columns([1, 4, 2])
             if avatar:
                 c_pic.image(avatar, width=48)
@@ -214,7 +226,13 @@ else:
             c_name.caption(f"🕒 {post['time']}")
 
             if author == me:
-                if c_act.button("🗑️ Delete", key=f"{prefix}_del_{post_id}", use_container_width=True):
+                b_pin, b_del = c_act.columns(2)
+                pin_icon = "📌" if my_pinned_id != post_id else "✖"
+                if b_pin.button(pin_icon, key=f"{prefix}_pin_{post_id}", help="Pin/Unpin to Me tab", use_container_width=True):
+                    new_pin = None if my_pinned_id == post_id else post_id
+                    supabase.table("users").update({"pinned_post_id": new_pin}).eq("username", me).execute()
+                    st.rerun()
+                if b_del.button("🗑️", key=f"{prefix}_del_{post_id}", help="Delete post", use_container_width=True):
                     supabase.table("posts").delete().eq("id", post_id).execute()
                     st.rerun()
             else:
@@ -238,7 +256,6 @@ else:
             if post["text"]:
                 st.markdown(format_caption_with_hashtags(post["text"]), unsafe_allow_html=True)
 
-            # Interactive Poll (if attached to post)
             if post.get("poll_question") and post.get("poll_opt1") and post.get("poll_opt2"):
                 st.markdown(f"📊 **Poll:** {post['poll_question']}")
                 voters = post.get("poll_voters") or []
@@ -262,8 +279,8 @@ else:
                         send_notification(author, me, f"@{me} voted on your poll!")
                         st.rerun()
 
-            # 4 Multi-Reaction Buttons (More interactive than TikTok!)
-            r1, r2, r3, r4 = st.columns(4)
+            # 4 Multi-Reactions + Bookmark Save Button
+            r1, r2, r3, r4, r5 = st.columns(5)
             if r1.button(f"❤️ {post.get('likes') or 0}", key=f"like_{prefix}_{post_id}", use_container_width=True):
                 supabase.table("posts").update({"likes": (post.get("likes") or 0) + 1}).eq("id", post_id).execute()
                 send_notification(author, me, f"@{me} loved ❤️ your post!")
@@ -281,6 +298,13 @@ else:
                 send_notification(author, me, f"@{me} applauded 👏 your post!")
                 st.rerun()
 
+            is_saved = post_id in my_saved_ids
+            save_label = "🔖 Saved" if is_saved else "🔖 Save"
+            if r5.button(save_label, key=f"save_{prefix}_{post_id}", use_container_width=True):
+                updated_saved = [i for i in my_saved_ids if i != post_id] if is_saved else my_saved_ids + [post_id]
+                supabase.table("users").update({"saved_posts": updated_saved}).eq("username", me).execute()
+                st.rerun()
+
             post_comments = post.get("comments") or []
             with st.expander(f"💬 {len(post_comments)} Comments"):
                 for comment in post_comments:
@@ -295,8 +319,8 @@ else:
                             st.rerun()
     page = st.session_state.active_page
 
-    # --- 1. FOR YOU FEED + 24-HOUR STORIES BAR ---
-    if page == "For You":
+    # --- 1. HOME (24H STORIES + FOR YOU / FOLLOWING / TOP RANKED) ---
+    if page == "Home":
         cutoff_24h = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
         active_stories = supabase.table("stories").select("*").gte("created_at", cutoff_24h).order("id", desc=True).execute().data
 
@@ -319,21 +343,26 @@ else:
                         unsafe_allow_html=True
                     )
 
-        for post in all_posts:
-            render_post(post, "foryou")
+        feed_choice = st.radio("Feed Filter", ["🔥 For You", "👥 Following", "🏆 Top Ranked"], horizontal=True, label_visibility="collapsed")
 
-    # --- 2. FOLLOWING FEED ---
-    elif page == "Following":
-        followed_posts = [p for p in all_posts if p["username"] in my_following_list]
-        if len(followed_posts) == 0:
-            st.info("You aren't following anyone with posts yet—tap **+ Follow** on creators in **🔥 Feed** or **🔍 Search**!")
-        else:
-            for post in followed_posts:
-                render_post(post, "following")
+        if feed_choice == "🔥 For You":
+            for post in all_posts:
+                render_post(post, "foryou")
+        elif feed_choice == "👥 Following":
+            followed_posts = [p for p in all_posts if p["username"] in my_following_list]
+            if len(followed_posts) == 0:
+                st.info("You aren't following anyone with posts yet—tap **+ Follow** on creators in **🔥 For You** or **🔍 Explore**!")
+            else:
+                for post in followed_posts:
+                    render_post(post, "following")
+        elif feed_choice == "🏆 Top Ranked":
+            ranked_posts = sorted(all_posts, key=get_post_score, reverse=True)
+            for post in ranked_posts:
+                render_post(post, "ranked")
 
-    # --- 3. EXPLORE, TRENDING HASHTAGS & SEARCH ---
+    # --- 2. EXPLORE (2-COLUMN VISUAL GALLERY + TRENDING HASHTAGS + CREATORS) ---
     elif page == "Explore":
-        st.subheader("🔍 Explore Trending Hashtags & Creators")
+        st.subheader("🔍 Explore & Discover")
         if trending_tags:
             st.markdown("#### 🔥 Trending Hashtags")
             tag_cols = st.columns(len(trending_tags))
@@ -347,7 +376,28 @@ else:
             st.session_state.selected_hashtag = ""
             st.rerun()
 
-        st.markdown("#### 🌟 Creators on SteveSocial")
+        if query.strip():
+            st.markdown(f"#### 📝 Results for `{query}`")
+            matched_posts = [p for p in all_posts if query.lower() in (p.get("text") or "").lower() or query.lower() in p["username"].lower()]
+            for post in matched_posts:
+                render_post(post, "explore")
+        else:
+            media_posts = [p for p in all_posts if p.get("media_url")]
+            if media_posts:
+                st.markdown("#### 📸 Visual Discovery Gallery")
+                g_cols = st.columns(2)
+                for idx, mp in enumerate(media_posts[:6]):
+                    with g_cols[idx % 2]:
+                        with st.container(border=True):
+                            st.caption(f"**@{mp['username']}** • ❤️ {mp.get('likes') or 0}")
+                            if mp["media_url"].lower().endswith((".mp4", ".mov", ".webm")):
+                                st.video(mp["media_url"])
+                            else:
+                                st.image(mp["media_url"], use_container_width=True)
+                            if mp.get("text"):
+                                st.caption(mp["text"][:60])
+
+        st.markdown("#### 🌟 Creator Spotlight")
         matched_users = [u for u in all_users_data if query.lower() in u["username"].lower() or query.lower() in (u.get("bio") or "").lower()]
         for u in matched_users:
             uname = u["username"]
@@ -369,14 +419,7 @@ else:
                             supabase.table("follows").insert({"follower": me, "following": uname}).execute()
                             send_notification(uname, me, f"@{me} started following you!")
                             st.rerun()
-
-        if query.strip():
-            st.markdown(f"#### 📝 Posts matching `{query}`")
-            matched_posts = [p for p in all_posts if query.lower() in (p.get("text") or "").lower() or query.lower() in p["username"].lower()]
-            for post in matched_posts:
-                render_post(post, "explore")
-
-    # --- 4. CREATE POST (WITH OPTIONAL INTERACTIVE POLL) ---
+    # --- 3. CREATE POST OR POLL ---
     elif page == "Create":
         st.subheader("➕ Create a New Post or Poll")
         with st.form("create_post_form", clear_on_submit=True):
@@ -411,66 +454,67 @@ else:
                         "poll_opt1": opt1.strip() or None,
                         "poll_opt2": opt2.strip() or None
                     }).execute()
-                    st.session_state.active_page = "For You"
+                    st.session_state.active_page = "Home"
                     st.rerun()
                 else:
                     st.warning("Please add a caption, media, or a poll.")
-# --- 5. ACTIVITY & NOTIFICATIONS ---
-    elif page == "Activity":
-        st.subheader("🔔 Your Activity & Alerts")
-        supabase.table("notifications").update({"is_read": True}).eq("recipient", me).eq("is_read", False).execute()
-        my_notifs = supabase.table("notifications").select("*").eq("recipient", me).order("id", desc=True).limit(25).execute().data
-        if len(my_notifs) == 0:
-            st.info("No alerts yet—when people react, vote on your polls, comment, or follow you, it appears here!")
-        else:
-            for n in my_notifs:
-                with st.container(border=True):
-                    st.markdown(f"**{n['message']}** • <small style='color:#AAA;'>{n['time']}</small>", unsafe_allow_html=True)
 
-    # --- 6. DIRECT MESSAGES ---
+    # --- 4. UNIFIED INBOX (DIRECT MESSAGES + ACTIVITY ALERTS) ---
     elif page == "Inbox":
-        st.subheader("💬 Direct Messages")
-        other_users = [u for u in all_usernames if u != me]
-        if len(other_users) == 0:
-            st.info("No other users yet—share your link so friends can join!")
-        else:
-            chat_partner = st.selectbox("Choose who to chat with:", other_users, format_func=lambda x: f"@{x}")
-            supabase.table("messages").update({"is_read": True}).eq("sender", chat_partner).eq("receiver", me).eq("is_read", False).execute()
+        inbox_mode = st.radio("Inbox View", [f"💬 Direct Messages ({unread_msgs})", f"🔔 Activity Alerts ({unread_notifs})"], horizontal=True, label_visibility="collapsed")
 
-            msgs_res = supabase.table("messages").select("*").or_(
-                f"and(sender.eq.{me},receiver.eq.{chat_partner}),and(sender.eq.{chat_partner},receiver.eq.{me})"
-            ).order("id", desc=False).execute().data
+        if "Direct Messages" in inbox_mode:
+            st.subheader("💬 Direct Messages")
+            other_users = [u for u in all_usernames if u != me]
+            if len(other_users) == 0:
+                st.info("No other users yet—share your link so friends can join!")
+            else:
+                chat_partner = st.selectbox("Choose who to chat with:", other_users, format_func=lambda x: f"@{x}")
+                supabase.table("messages").update({"is_read": True}).eq("sender", chat_partner).eq("receiver", me).eq("is_read", False).execute()
 
-            with st.container(border=True):
-                if len(msgs_res) == 0:
-                    st.caption(f"No messages with @{chat_partner} yet. Say hi below! 👋")
-                else:
-                    for m in msgs_res:
-                        if m["sender"] == me:
-                            seen_mark = "✓✓" if m.get("is_read") else "✓"
-                            st.markdown(f"<div style='text-align: right; background: #262626; padding: 10px; border-radius: 12px; margin: 6px 0;'><b>You</b> <small style='color:#AAA;'>({m['time']} {seen_mark})</small><br>{m['text']}</div>", unsafe_allow_html=True)
-                        else:
-                            st.markdown(f"<div style='text-align: left; background: #1A1A2E; padding: 10px; border-radius: 12px; margin: 6px 0;'><b>@{m['sender']}</b> <small style='color:#AAA;'>({m['time']})</small><br>{m['text']}</div>", unsafe_allow_html=True)
+                msgs_res = supabase.table("messages").select("*").or_(
+                    f"and(sender.eq.{me},receiver.eq.{chat_partner}),and(sender.eq.{chat_partner},receiver.eq.{me})"
+                ).order("id", desc=False).execute().data
 
-            with st.form("dm_form", clear_on_submit=True):
-                dm_text = st.text_input("Type your message:", placeholder=f"Message @{chat_partner}...")
-                c_send, c_ref = st.columns([3, 1])
-                if c_send.form_submit_button("Send Message 💬", type="primary", use_container_width=True):
-                    if dm_text.strip():
-                        supabase.table("messages").insert({
-                            "sender": me,
-                            "receiver": chat_partner,
-                            "text": dm_text.strip(),
-                            "time": datetime.now().strftime("%I:%M %p"),
-                            "is_read": False
-                        }).execute()
+                with st.container(border=True):
+                    if len(msgs_res) == 0:
+                        st.caption(f"No messages with @{chat_partner} yet. Say hi below! 👋")
+                    else:
+                        for m in msgs_res:
+                            if m["sender"] == me:
+                                seen_mark = "✓✓" if m.get("is_read") else "✓"
+                                st.markdown(f"<div style='text-align: right; background: #262626; padding: 10px; border-radius: 12px; margin: 6px 0;'><b>You</b> <small style='color:#AAA;'>({m['time']} {seen_mark})</small><br>{m['text']}</div>", unsafe_allow_html=True)
+                            else:
+                                st.markdown(f"<div style='text-align: left; background: #1A1A2E; padding: 10px; border-radius: 12px; margin: 6px 0;'><b>@{m['sender']}</b> <small style='color:#AAA;'>({m['time']})</small><br>{m['text']}</div>", unsafe_allow_html=True)
+
+                with st.form("dm_form", clear_on_submit=True):
+                    dm_text = st.text_input("Type your message:", placeholder=f"Message @{chat_partner}...")
+                    c_send, c_ref = st.columns([3, 1])
+                    if c_send.form_submit_button("Send Message 💬", type="primary", use_container_width=True):
+                        if dm_text.strip():
+                            supabase.table("messages").insert({
+                                "sender": me,
+                                "receiver": chat_partner,
+                                "text": dm_text.strip(),
+                                "time": datetime.now().strftime("%I:%M %p"),
+                                "is_read": False
+                            }).execute()
+                            st.rerun()
+                    if c_ref.form_submit_button("🔄 Refresh", use_container_width=True):
                         st.rerun()
-                if c_ref.form_submit_button("🔄 Refresh", use_container_width=True):
-                    st.rerun()
+        else:
+            st.subheader("🔔 Activity & Alerts")
+            supabase.table("notifications").update({"is_read": True}).eq("recipient", me).eq("is_read", False).execute()
+            my_notifs = supabase.table("notifications").select("*").eq("recipient", me).order("id", desc=True).limit(25).execute().data
+            if len(my_notifs) == 0:
+                st.info("No alerts yet—when people react, vote on your polls, comment, or follow you, it appears here!")
+            else:
+                for n in my_notifs:
+                    with st.container(border=True):
+                        st.markdown(f"**{n['message']}** • <small style='color:#AAA;'>{n['time']}</small>", unsafe_allow_html=True)
 
-    # --- 7. USER PROFILE ---
-    elif page == "Profile":
-        my_info = user_map.get(me, {})
+    # --- 5. ME (CREATOR HUB, PINNED POST, SAVED BOOKMARKS & SETTINGS) ---
+    elif page == "Me":
         p_col1, p_col2 = st.columns([1, 3])
         if my_info.get("avatar_url"):
             p_col1.image(my_info["avatar_url"], width=90)
@@ -490,28 +534,50 @@ else:
         m3.metric("Posts", len(my_posts))
         m4.metric("Reactions", total_reactions)
 
-        st.subheader("✏️ Edit Profile Picture, Bio & Security")
-        with st.form("edit_profile_form"):
-            new_avatar = st.file_uploader("Upload Profile Picture (JPG/PNG)", type=["jpg", "jpeg", "png"])
-            new_bio = st.text_input("Your Bio", value=my_info.get("bio") or "")
-            new_sec_q = st.selectbox("Security Question", [
-                "What is your favorite city?",
-                "What is your favorite football team?",
-                "What was your first school's name?"
-            ])
-            new_sec_a = st.text_input("New Security Answer (leave blank to keep current)")
-            if st.form_submit_button("Save Profile", type="primary", use_container_width=True):
-                update_data = {"bio": new_bio.strip(), "security_question": new_sec_q}
-                if new_sec_a.strip():
-                    update_data["security_answer"] = new_sec_a.strip().lower()
-                if new_avatar is not None:
-                    ext = new_avatar.name.split(".")[-1]
-                    avatar_filename = f"avatar_{me}_{int(time.time())}.{ext}"
-                    supabase.storage.from_("media").upload(avatar_filename, new_avatar.read(), {"content-type": new_avatar.type})
-                    update_data["avatar_url"] = supabase.storage.from_("media").get_public_url(avatar_filename)
-                supabase.table("users").update(update_data).eq("username", me).execute()
-                st.success("Profile updated!")
-                st.rerun()
+        if my_pinned_id:
+            pinned_list = [p for p in my_posts if p["id"] == my_pinned_id]
+            if pinned_list:
+                render_post(pinned_list[0], "pinned", is_pinned=True)
+
+        me_tab = st.radio("My Space", ["📝 My Posts", f"🔖 Saved ({len(my_saved_ids)})", "⚙️ Edit Profile"], horizontal=True, label_visibility="collapsed")
+
+        if me_tab == "📝 My Posts":
+            if len(my_posts) == 0:
+                st.info("You haven't posted yet—tap **➕ Create** to share your first post!")
+            else:
+                for post in my_posts:
+                    render_post(post, "myposts")
+
+        elif "Saved" in me_tab:
+            saved_posts = [p for p in all_posts if p["id"] in my_saved_ids]
+            if len(saved_posts) == 0:
+                st.info("No saved posts yet—tap **🔖 Save** on any post to bookmark it here!")
+            else:
+                for post in saved_posts:
+                    render_post(post, "saved")
+
+        else:
+            with st.form("edit_profile_form"):
+                new_avatar = st.file_uploader("Upload Profile Picture (JPG/PNG)", type=["jpg", "jpeg", "png"])
+                new_bio = st.text_input("Your Bio", value=my_info.get("bio") or "")
+                new_sec_q = st.selectbox("Security Question", [
+                    "What is your favorite city?",
+                    "What is your favorite football team?",
+                    "What was your first school's name?"
+                ])
+                new_sec_a = st.text_input("New Security Answer (leave blank to keep current)")
+                if st.form_submit_button("Save Profile", type="primary", use_container_width=True):
+                    update_data = {"bio": new_bio.strip(), "security_question": new_sec_q}
+                    if new_sec_a.strip():
+                        update_data["security_answer"] = new_sec_a.strip().lower()
+                    if new_avatar is not None:
+                        ext = new_avatar.name.split(".")[-1]
+                        avatar_filename = f"avatar_{me}_{int(time.time())}.{ext}"
+                        supabase.storage.from_("media").upload(avatar_filename, new_avatar.read(), {"content-type": new_avatar.type})
+                        update_data["avatar_url"] = supabase.storage.from_("media").get_public_url(avatar_filename)
+                    supabase.table("users").update(update_data).eq("username", me).execute()
+                    st.success("Profile updated!")
+                    st.rerun()
 
         st.divider()
         if st.button("🚪 Logout", use_container_width=True):
