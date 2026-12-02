@@ -42,11 +42,12 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # --- 1. CONNECT TO SUPABASE ---
-@st.cache_resource
+from supabase import create_client, ClientOptions
+
 def init_supabase():
-    url = "https://ywljisbwkcpryjucnbe.supabase.co"
+    url = "https://ywljisbwkcpryjuncnbe.supabase.co"
     key = "sb_publishable_KKAJHL2CYzhFXE2DbVCMww_WqgxJKfm"
-    return create_client(url, key)
+    return create_client(url, key, options=ClientOptions(postgrest_client_timeout=15))
 
 supabase = init_supabase()
 
