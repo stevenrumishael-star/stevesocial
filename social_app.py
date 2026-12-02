@@ -221,7 +221,81 @@ else:
 
             media_url = post.get("media_url")
             if media_url:
-if uname != me:
+                if media_url.lower().endswith((".mp4", ".mov", ".webm")):
+                    st.video(media_url)
+                else:
+                    st.image(media_url, use_container_width=True)
+
+            if post["text"]:
+                st.markdown(format_caption_with_hashtags(post["text"]), unsafe_allow_html=True)
+
+            act1, act2 = st.columns(2)
+            if act1.button(f"❤️ {post['likes']} Likes", key=f"like_{prefix}_{post_id}", use_container_width=True):
+                supabase.table("posts").update({"likes": post["likes"] + 1}).eq("id", post_id).execute()
+                st.rerun()
+
+            post_comments = post.get("comments") or []
+            with act2.expander(f"💬 {len(post_comments)} Comments"):
+                for comment in post_comments:
+                    st.write(f"• {comment}")
+                with st.form(f"comment_form_{prefix}_{post_id}", clear_on_submit=True):
+                    reply = st.text_input("Write a comment...", placeholder="Add a comment...")
+                    if st.form_submit_button("Post Comment", use_container_width=True):
+                        if reply.strip():
+                            updated = post_comments + [f"**@{me}**: {reply.strip()}"]
+                            supabase.table("posts").update({"comments": updated}).eq("id", post_id).execute()
+                            st.rerun()
+
+    page = st.session_state.active_page
+
+    # --- 1. FOR YOU FEED ---
+    if page == "For You":
+        for post in all_posts:
+            render_post(post, "foryou")
+
+    # --- 2. FOLLOWING FEED ---
+    elif page == "Following":
+        followed_posts = [p for p in all_posts if p["username"] in my_following_list]
+        if len(followed_posts) == 0:
+            st.info("You aren't following anyone with posts yet—tap **+ Follow** on creators in **🔥 Feed** or **🔍 Search**!")
+        else:
+            for post in followed_posts:
+                render_post(post, "following")
+
+    # --- 3. EXPLORE, TRENDING HASHTAGS & SEARCH ---
+    elif page == "Explore":
+        st.subheader("🔍 Explore Trending Hashtags & Creators")
+
+        if trending_tags:
+            st.markdown("#### 🔥 Trending Hashtags")
+            tag_cols = st.columns(len(trending_tags))
+            for i, (tag, count) in enumerate(trending_tags):
+                if tag_cols[i].button(f"{tag} ({count})", key=f"tag_btn_{tag}", use_container_width=True):
+                    st.session_state.selected_hashtag = tag
+                    st.rerun()
+
+        query = st.text_input(
+            "Search by #hashtag, username, or keyword",
+            value=st.session_state.selected_hashtag,
+            placeholder="Type #SteveSocial, a username, or keyword..."
+        )
+        if st.session_state.selected_hashtag and st.button("✖ Clear Hashtag Filter"):
+            st.session_state.selected_hashtag = ""
+            st.rerun()
+
+        st.markdown("#### 🌟 Creators on SteveSocial")
+        matched_users = [u for u in all_users_data if query.lower() in u["username"].lower() or query.lower() in (u.get("bio") or "").lower()]
+        for u in matched_users:
+            uname = u["username"]
+            with st.container(border=True):
+                uc1, uc2, uc3 = st.columns([1, 4, 2])
+                if u.get("avatar_url"):
+                    uc1.image(u["avatar_url"], width=55)
+                else:
+                    uc1.markdown("# 👤")
+                uc2.markdown(f"**@{uname}**")
+                uc2.caption(u.get("bio") or "Hey there! I am on SteveSocial 🎵")
+                if uname != me:
                     if uname in my_following_list:
                         if uc3.button("✓ Following", key=f"exp_unf_{uname}", use_container_width=True):
                             supabase.table("follows").delete().eq("follower", me).eq("following", uname).execute()
@@ -230,6 +304,7 @@ if uname != me:
                         if uc3.button("+ Follow", key=f"exp_fol_{uname}", type="primary", use_container_width=True):
                             supabase.table("follows").insert({"follower": me, "following": uname}).execute()
                             st.rerun()
+
 
         if query.strip():
             st.markdown(f"#### 📝 Posts matching `{query}`")
