@@ -106,12 +106,15 @@ else:
 
     all_posts = supabase.table("posts").select("*").order("id", desc=True).execute().data
 
-    # 5 Navigation Tabs
-    nav_feed, nav_following, nav_explore, nav_create, nav_inbox, nav_profile = st.tabs([
-        "🔥 For You", "👥 Following", "🔍 Explore", "➕ Create", "💬 Inbox", "👤 Profile"
-    ])
+    # Fast Horizontal Navigation Bar (always renders cleanly at the top)
+    page = st.radio(
+        "Navigation",
+        ["🔥 For You", "👥 Following", "🔍 Explore", "➕ Create", "💬 Inbox", "👤 Profile"],
+        horizontal=True,
+        label_visibility="collapsed"
+    )
+    st.divider()
 
-    # Helper to display user avatar + handle
     def render_author_header(col, author, timestamp):
         author_info = user_map.get(author, {})
         avatar = author_info.get("avatar_url")
@@ -123,7 +126,6 @@ else:
         c_name.markdown(f"**@{author}**")
         c_name.caption(f"🕒 {timestamp}")
 
-    # Helper to render a full post card
     def render_post(post, prefix):
         post_id = post["id"]
         author = post["username"]
@@ -172,13 +174,13 @@ else:
                             supabase.table("posts").update({"comments": updated}).eq("id", post_id).execute()
                             st.rerun()
 
-    # --- TAB 1: FOR YOU FEED ---
-    with nav_feed:
+    # --- PAGE 1: FOR YOU FEED ---
+    if page == "🔥 For You":
         for post in all_posts:
             render_post(post, "foryou")
 
-    # --- TAB 2: FOLLOWING FEED ---
-    with nav_following:
+    # --- PAGE 2: FOLLOWING FEED ---
+    elif page == "👥 Following":
         followed_posts = [p for p in all_posts if p["username"] in my_following_list]
         if len(followed_posts) == 0:
             st.info("You aren't following anyone with posts yet—tap **+ Follow** on creators in **🔥 For You** or **🔍 Explore**!")
@@ -186,8 +188,8 @@ else:
             for post in followed_posts:
                 render_post(post, "following")
 
-    # --- TAB 3: EXPLORE & SEARCH ---
-    with nav_explore:
+    # --- PAGE 3: EXPLORE & SEARCH ---
+    elif page == "🔍 Explore":
         st.subheader("🔍 Explore Creators & Posts")
         query = st.text_input("Search by username or caption...", placeholder="Type a name or keyword...")
 
@@ -220,4 +222,4 @@ else:
                 st.caption("No matching posts found.")
             else:
                 for post in matched_posts:
-                    render_post(post, "explore") 
+                    render_post(, "explore")
