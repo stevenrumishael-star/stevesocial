@@ -179,7 +179,7 @@ else:
             st.rerun()
 
     st.divider()
-all_users_data = supabase.table("users").select("username, bio, avatar_url, security_question").execute().data
+    all_users_data = supabase.table("users").select("username, bio, avatar_url, security_question").execute().data
     user_map = {u["username"]: u for u in all_users_data}
     all_usernames = list(user_map.keys())
 
