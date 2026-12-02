@@ -50,6 +50,9 @@ st.markdown("""
     header[data-testid="stHeader"] {
         background-color: rgba(0,0,0,0);
     }
+    div.stButton > button { background-color: #1F1F1F !important; color: #FFFFFF !important; border: 1px solid #444444 !important; border-radius: 10px !important; }
+    details summary, div[data-testid="stExpander"] summary { background-color: #1A1A1A !important; color: #FFFFFF !important; border-radius: 10px !important; }
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -322,30 +325,104 @@ else:
                             st.rerun()
     page = st.session_state.active_page
 
-    # --- 1. HOME (24H STORIES + FOR YOU / FOLLOWING / TOP RANKED) ---
+    # --- 1. HOME (WHATSAPP-STYLE STATUS + FOR YOU / FOLLOWING / TOP RANKED) ---
     if page == "Home":
         cutoff_24h = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
         active_stories = supabase.table("stories").select("*").gte("created_at", cutoff_24h).order("id", desc=True).execute().data
 
-        with st.expander(f"⚡ 24-Hour Stories ({len(active_stories)} active) — Tap to View or Post", expanded=len(active_stories) > 0):
-            with st.form("story_form", clear_on_submit=True):
-                sc1, sc2, sc3 = st.columns([4, 2, 2])
-                story_txt = sc1.text_input("Quick Story", label_visibility="collapsed", placeholder="Share a 24h status update...")
-                story_bg = sc2.selectbox("Color", ["#FE2C55", "#25F4EE", "#7B2CBF", "#FF9F1C"], label_visibility="collapsed")
-                if sc3.form_submit_button("Post Story ⚡", type="primary", use_container_width=True):
-                    if story_txt.strip():
-                        supabase.table("stories").insert({"username": me, "text": story_txt.strip(), "bg_color": story_bg}).execute()
-                        st.rerun()
+        with st.expander(f"🟢 Status Updates ({len(active_stories)} active • 24h) — Tap to Post or Watch", expanded=True):
+            st_tab_view, st_tab_add = st.tabs(["👀 Watch Statuses", "➕ Add My Status"])
 
-            if active_stories:
-                s_cols = st.columns(min(len(active_stories), 3))
-                for idx, st_item in enumerate(active_stories[:3]):
-                    s_cols[idx].markdown(
-                        f"<div style='background:{st_item['bg_color']}; padding:12px; border-radius:12px; text-align:center; color:#FFF;'>"
-                        f"<b>@{st_item['username']}</b><br><small>{st_item['text']}</small></div>",
-                        unsafe_allow_html=True
+            with st_tab_add:
+                with st.form("story_form", clear_on_submit=True):
+                    st_media = st.file_uploader("Upload Photo or Short Video Status (Optional)", type=["jpg", "jpeg", "png", "mp4", "mov"])
+                    sc1, sc2 = st.columns([3, 1])
+                    story_txt = sc1.text_input("Status Caption / Text", placeholder="Write a status update...")
+                    story_bg = sc2.selectbox("Card Color", ["#FE2C55", "#25F4EE", "#00A884", "#7B2CBF", "#FF9F1C"])
+                    if st.form_submit_button("🟢 Share Status (24h)", type="primary", use_container_width=True):
+                        if story_txt.strip() or st_media is not None:
+                            st_url = None
+                            if st_media is not None:
+                                ext = st_media.name.split(".")[-1]
+                                s_fname = f"status_{me}_{int(time.time())}.{ext}"
+                                supabase.storage.from_("media").upload(s_fname, st_media.read(), {"content-type": st_media.type})
+                                st_url = supabase.storage.from_("media").get_public_url(s_fname)
+                            supabase.table("stories").insert({
+                                "username": me,
+                                "text": story_txt.strip(),
+                                "bg_color": story_bg,
+                                "media_url": st_url,
+                                "viewers": []
+                            }).execute()
+                            st.rerun()
+                        else:
+                            st.warning("Add a photo, video, or text for your status.")
+
+            with st_tab_view:
+                if len(active_stories) == 0:
+                    st.caption("No active statuses right now—switch to **➕ Add My Status** to share yours!")
+                else:
+                    # Horizontal status selector strip
+                    status_options = [f"@{s['username']} ({s['id']})" for s in active_stories]
+                    selected_label = st.radio(
+                        "Tap a creator's status to view:",
+                        status_options,
+                        horizontal=True,
+                        label_visibility="collapsed"
                     )
+                    sel_idx = status_options.index(selected_label)
+                    current_st = active_stories[sel_idx]
+                    st_id = current_st["id"]
+                    st_owner = current_st["username"]
+                    viewers_list = current_st.get("viewers") or []
 
+                    # Record view automatically when opened by another user
+                    if st_owner != me and me not in viewers_list:
+                        viewers_list = viewers_list + [me]
+                        supabase.table("stories").update({"viewers": viewers_list}).eq("id", st_id).execute()
+
+                    with st.container(border=True):
+                        sh1, sh2 = st.columns([4, 1])
+                        sh1.markdown(f"**🟢 @{st_owner}'s Status** • 👁️ {len(viewers_list)} views")
+                        if st_owner == me:
+                            if sh2.button("🗑️", key=f"del_st_{st_id}", help="Delete status", use_container_width=True):
+                                supabase.table("stories").delete().eq("id", st_id).execute()
+                                st.rerun()
+
+                        if current_st.get("media_url"):
+                            if current_st["media_url"].lower().endswith((".mp4", ".mov", ".webm")):
+                                st.video(current_st["media_url"])
+                            else:
+                                st.image(current_st["media_url"], use_container_width=True)
+
+                        if current_st.get("text"):
+                            st.markdown(
+                                f"<div style='background:{current_st['bg_color']}; padding:16px; border-radius:12px; text-align:center; color:#FFF; font-size:18px; margin-top:6px;'>"
+                                f"{current_st['text']}</div>",
+                                unsafe_allow_html=True
+                            )
+
+                        # Owner sees who viewed; others can send a direct reply
+                        if st_owner == me:
+                            with st.expander(f"👁️ Viewed by {len(viewers_list)} people"):
+                                if len(viewers_list) == 0:
+                                    st.caption("No views yet.")
+                                else:
+                                    for v in viewers_list:
+                                        st.write(f"• @{v}")
+                        else:
+                            with st.form(f"reply_st_{st_id}", clear_on_submit=True):
+                                st_reply = st.text_input("Reply to status...", label_visibility="collapsed", placeholder=f"Reply privately to @{st_owner}'s status...")
+                                if st.form_submit_button("Send Status Reply 💬", use_container_width=True):
+                                    if st_reply.strip():
+                                        supabase.table("messages").insert({
+                                            "sender": me,
+                                            "receiver": st_owner,
+                                            "text": f"🟢 *Replied to your status*: {st_reply.strip()}",
+                                            "time": datetime.now().strftime("%I:%M %p"),
+                                            "is_read": False
+                                        }).execute()
+                                        st.success(f"Reply sent to @{st_owner}'s Inbox!")
         feed_choice = st.radio("Feed Filter", ["🔥 For You", "👥 Following", "🏆 Top Ranked"], horizontal=True, label_visibility="collapsed")
 
         if feed_choice == "🔥 For You":
