@@ -32,6 +32,26 @@ st.markdown("""
     header[data-testid="stHeader"] {
         background-color: rgba(0,0,0,0);
     }
+ border-radius: 16px;
+        padding: 10px;
+    }
+    /* Dark input & caption boxes with crisp white text */
+    input, textarea, div[data-baseweb="input"], div[data-baseweb="textarea"] {
+        background-color: #1E1E1E !important;
+        color: #FFFFFF !important;
+    }
+    /* Dark secondary buttons (Likes) */
+    div.stButton > button[kind="secondary"] {
+        background-color: #262626 !important;
+        color: #FFFFFF !important;
+        border: 1px solid #3A3A3A !important;
+    }
+    /* Hide default Streamlit top header for full-screen mobile feel */
+    header[data-testid="stHeader"] {
+        background-color: rgba(0,0,0,0);
+    }
+</style>
+   
 </style>
 """, unsafe_allow_html=True)
 
