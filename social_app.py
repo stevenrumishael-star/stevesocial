@@ -44,7 +44,7 @@ st.markdown("""
 # --- 1. CONNECT TO SUPABASE ---
 @st.cache_resource
 def init_supabase():
-    url = "https://supabase.co"
+    url = "https://ywljisbwkcpryjucnbe.supabase.co"
     key = "sb_publishable_KKAJHL2CYzhFXE2DbVCMww_WqgxJKfm"
     return create_client(url, key)
 
