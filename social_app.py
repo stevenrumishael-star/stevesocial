@@ -12,11 +12,9 @@ st.markdown("""
         background-color: #000000;
         color: #FFFFFF;
     }
-    /* Make all labels and text crisp white */
     label, p, span, div {
         color: #FFFFFF;
     }
-    /* Primary Neon Gradient Buttons */
     div.stButton > button[kind="primary"], div.stFormSubmitButton > button[kind="primary"] {
         background: linear-gradient(90deg, #25F4EE 0%, #FE2C55 100%) !important;
         color: #FFFFFF !important;
@@ -24,21 +22,18 @@ st.markdown("""
         font-weight: bold !important;
         border-radius: 10px !important;
     }
-    /* Secondary Dark Buttons */
     div.stButton > button[kind="secondary"], div.stFormSubmitButton > button[kind="secondary"] {
         background-color: #1F1F1F !important;
         color: #FFFFFF !important;
         border: 1px solid #444444 !important;
         border-radius: 10px !important;
     }
-    /* Visible Card & Form Borders */
     div[data-testid="stVerticalBlockBorderWrapper"], div[data-testid="stForm"] {
         background-color: #121212 !important;
         border: 1px solid #333333 !important;
         border-radius: 16px !important;
         padding: 14px !important;
     }
-    /* Visible Text Inputs, Textareas, Selectboxes & File Uploader */
     input, textarea, div[data-baseweb="input"], div[data-baseweb="textarea"], div[data-baseweb="select"] > div {
         background-color: #222222 !important;
         color: #FFFFFF !important;
@@ -113,7 +108,6 @@ if st.session_state.logged_in_user is None:
 else:
     me = st.session_state.logged_in_user
 
-    # 6 Dedicated Navigation Buttons (Highlights active page in neon gradient)
     nav_cols = st.columns(6)
     pages = [
         ("For You", "🔥 Feed"),
@@ -131,7 +125,6 @@ else:
 
     st.divider()
 
-    # Load database data
     all_users_data = supabase.table("users").select("username, bio, avatar_url").execute().data
     user_map = {u["username"]: u for u in all_users_data}
     all_usernames = list(user_map.keys())
@@ -228,3 +221,145 @@ else:
                 if u.get("avatar_url"):
                     uc1.image(u["avatar_url"], width=55)
                 else:
+                    uc1.markdown("# 👤")
+                uc2.markdown(f"**@{uname}**")
+                uc2.caption(u.get("bio") or "Hey there! I am on SteveSocial 🎵")
+                if uname != me:
+                    if uname in my_following_list:
+                        if uc3.button("✓ Following", key=f"exp_unf_{uname}", use_container_width=True):
+
+                            supabase.table("follows").delete().eq("follower", me).eq("following", uname).execute()
+                            st.rerun()
+                    else:
+                        if uc3.button("+ Follow", key=f"exp_fol_{uname}", type="primary", use_container_width=True):
+                            supabase.table("follows").insert({"follower": me, "following": uname}).execute()
+                            st.rerun()
+
+        if query.strip():
+            st.markdown("#### 📝 Matching Posts")
+            matched_posts = [p for p in all_posts if query.lower() in (p.get("text") or "").lower() or query.lower() in p["username"].lower()]
+            for post in matched_posts:
+                render_post(post, "explore")
+
+    # --- 4. CREATE POST ---
+    elif page == "Create":
+        st.subheader("➕ Create a New Post")
+        with st.form("create_post_form", clear_on_submit=True):
+            uploaded_file = st.file_uploader("1. Choose a Photo (JPG/PNG) or Video (MP4 under 50MB)", type=["mp4", "mov", "jpg", "jpeg", "png"])
+            caption = st.text_area("2. Write your caption", placeholder="Say something catchy... #SteveSocial")
+            post_btn = st.form_submit_button("🚀 Publish Post", type="primary", use_container_width=True)
+
+            if post_btn:
+                if caption.strip() or uploaded_file is not None:
+                    media_public_url = None
+                    if uploaded_file is not None:
+                        file_ext = uploaded_file.name.split(".")[-1]
+                        file_name = f"{me}_{int(time.time())}.{file_ext}"
+                        file_bytes = uploaded_file.read()
+                        supabase.storage.from_("media").upload(file_name, file_bytes, {"content-type": uploaded_file.type})
+                        media_public_url = supabase.storage.from_("media").get_public_url(file_name)
+
+                    supabase.table("posts").insert({
+                        "username": me,
+                        "time": datetime.now().strftime("%I:%M %p"),
+                        "text": caption.strip(),
+                        "likes": 0,
+                        "comments": [],
+                        "media_url": media_public_url
+                    }).execute()
+                    st.session_state.active_page = "For You"
+                    st.rerun()
+                else:
+                    st.warning("Please write a caption or choose a photo/video first.")
+
+    # --- 5. DIRECT MESSAGES (INBOX) ---
+    elif page == "Inbox":
+        st.subheader("💬 Direct Messages")
+        other_users = [u for u in all_usernames if u != me]
+        if len(other_users) == 0:
+            st.info("No other users have joined yet—share your link so friends can chat with you!")
+        else:
+            chat_partner = st.selectbox("Choose who to chat with:", other_users, format_func=lambda x: f"@{x}")
+
+            msgs_res = supabase.table("messages").select("*").or_(
+                f"and(sender.eq.{me},receiver.eq.{chat_partner}),and(sender.eq.{chat_partner},receiver.eq.{me})"
+            ).order("id", desc=False).execute().data
+
+            with st.container(border=True):
+                if len(msgs_res) == 0:
+                    st.caption(f"No messages with @{chat_partner} yet. Type a message below! 👋")
+                else:
+                    for m in msgs_res:
+                        if m["sender"] == me:
+                            st.markdown(f"<div style='text-align: right; background: #262626; padding: 10px; border-radius: 12px; margin: 6px 0;'><b>You</b> <small style='color:#AAA;'>({m['time']})</small><br>{m['text']}</div>", unsafe_allow_html=True)
+                        else:
+                            st.markdown(f"<div style='text-align: left; background: #1A1A2E; padding: 10px; border-radius: 12px; margin: 6px 0;'><b>@{m['sender']}</b> <small style='color:#AAA;'>({m['time']})</small><br>{m['text']}</div>", unsafe_allow_html=True)
+
+            with st.form("dm_form", clear_on_submit=True):
+                dm_text = st.text_input("Type your message:", placeholder=f"Message @{chat_partner}...")
+                c_send, c_ref = st.columns([3, 1])
+                if c_send.form_submit_button("Send Message 💬", type="primary", use_container_width=True):
+                    if dm_text.strip():
+                        supabase.table("messages").insert({
+                            "sender": me,
+                            "receiver": chat_partner,
+                            "text": dm_text.strip(),
+                            "time": datetime.now().strftime("%I:%M %p")
+                        }).execute()
+                        st.rerun()
+                if c_ref.form_submit_button("🔄 Refresh", use_container_width=True):
+                    st.rerun()
+
+    # --- 6. USER PROFILE ---
+    elif page == "Profile":
+        my_info = user_map.get(me, {})
+        p_col1, p_col2 = st.columns([1, 3])
+        if my_info.get("avatar_url"):
+            p_col1.image(my_info["avatar_url"], width=90)
+        else:
+            p_col1.markdown("# 👤")
+        p_col2.markdown(f"## @{me}")
+        p_col2.write(my_info.get("bio") or "Hey there! I am on SteveSocial 🎵")
+
+        my_posts = [p for p in all_posts if p["username"] == me]
+        total_likes = sum(p["likes"] for p in my_posts)
+        followers_res = supabase.table("follows").select("follower").eq("following", me).execute()
+        my_followers_list = [row["follower"] for row in followers_res.data]
+
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Followers", len(my_followers_list))
+        m2.metric("Following", len(my_following_list))
+        m3.metric("Posts", len(my_posts))
+        m4.metric("Likes", total_likes)
+
+        st.subheader("✏️ Edit Profile Picture & Bio")
+        with st.form("edit_profile_form"):
+            new_avatar = st.file_uploader("Upload Profile Picture (JPG/PNG)", type=["jpg", "jpeg", "png"])
+            new_bio = st.text_input("Your Bio", value=my_info.get("bio") or "")
+            if st.form_submit_button("Save Profile", type="primary", use_container_width=True):
+                update_data = {"bio": new_bio.strip()}
+                if new_avatar is not None:
+                    ext = new_avatar.name.split(".")[-1]
+                    avatar_filename = f"avatar_{me}_{int(time.time())}.{ext}"
+                    supabase.storage.from_("media").upload(avatar_filename, new_avatar.read(), {"content-type": new_avatar.type})
+                    update_data["avatar_url"] = supabase.storage.from_("media").get_public_url(avatar_filename)
+                supabase.table("users").update(update_data).eq("username", me).execute()
+                st.success("Profile updated!")
+                st.rerun()
+
+        with st.expander("👀 View Followers & Following Lists"):
+            col_f1, col_f2 = st.columns(2)
+            col_f1.write("**Followers:**")
+            for f in my_followers_list:
+                col_f1.write(f"• @{f}")
+            col_f2.write("**Following:**")
+            for f in my_following_list:
+                col_f2.write(f"• @{f}")
+
+        st.divider()
+        if st.button("🚪 Logout", use_container_width=True):
+            st.session_state.logged_in_user = None
+            st.rerun()
+
+st.divider()
+st.caption("Created by **Steve Ngowi** 🇹🇿")
