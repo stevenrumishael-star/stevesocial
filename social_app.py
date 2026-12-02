@@ -1,5 +1,5 @@
 import streamlit as st
-from supabase import create_client
+from supabase import create_client, ClientOptions
 from datetime import datetime
 import time
 
@@ -29,7 +29,7 @@ st.markdown("""
         background-color: #121212;
         border: 1px solid #2A2A2A;
         border-radius: 16px;
-        padding: 10px;
+        padding: 12px;
     }
     input, textarea, div[data-baseweb="input"], div[data-baseweb="textarea"] {
         background-color: #1E1E1E !important;
@@ -42,8 +42,6 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # --- 1. CONNECT TO SUPABASE ---
-from supabase import create_client, ClientOptions
-
 def init_supabase():
     url = "https://ywljisbwkcpryjuncnbe.supabase.co"
     key = "sb_publishable_KKAJHL2CYzhFXE2DbVCMww_WqgxJKfm"
@@ -57,8 +55,8 @@ if "logged_in_user" not in st.session_state:
 # --- 2. LOGIN & SIGN-UP SCREEN ---
 if st.session_state.logged_in_user is None:
     st.markdown("<h1 style='text-align: center;'>🎵 SteveSocial</h1>", unsafe_allow_html=True)
-    st.markdown("<p style='text-align: center; color: #888;'>Watch, Share & Connect</p>", unsafe_allow_html=True)
-    
+    st.markdown("<p style='text-align: center; color: #888;'>Watch, Share, Explore & Chat</p>", unsafe_allow_html=True)
+
     tab1, tab2 = st.tabs(["🔑 Login", "✨ Create Account"])
 
     with tab1:
@@ -94,28 +92,45 @@ if st.session_state.logged_in_user is None:
                         supabase.table("users").insert({"username": clean_new, "password": clean_new_pass}).execute()
                         st.success("Account created! Switch to the Login tab.")
 
-# --- 3. MAIN TIKTOK-STYLE INTERFACE ---
+# --- 3. MAIN SUPER-APP INTERFACE ---
 else:
     me = st.session_state.logged_in_user
 
-    # Fetch who the current user is following
+    # Fetch users, avatars, follows, and posts
+    all_users_data = supabase.table("users").select("username, bio, avatar_url").execute().data
+    user_map = {u["username"]: u for u in all_users_data}
+    all_usernames = list(user_map.keys())
+
     following_res = supabase.table("follows").select("following").eq("follower", me).execute()
     my_following_list = [row["following"] for row in following_res.data]
 
-    nav_feed, nav_following, nav_create, nav_profile = st.tabs([
-        "🔥 For You", "👥 Following", "➕ Create", "👤 Profile"
+    all_posts = supabase.table("posts").select("*").order("id", desc=True).execute().data
+
+    # 5 Navigation Tabs
+    nav_feed, nav_following, nav_explore, nav_create, nav_inbox, nav_profile = st.tabs([
+        "🔥 For You", "👥 Following", "🔍 Explore", "➕ Create", "💬 Inbox", "👤 Profile"
     ])
 
-    # Helper function to render a post card
+    # Helper to display user avatar + handle
+    def render_author_header(col, author, timestamp):
+        author_info = user_map.get(author, {})
+        avatar = author_info.get("avatar_url")
+        c_pic, c_name = col.columns([1, 5])
+        if avatar:
+            c_pic.image(avatar, width=48)
+        else:
+            c_pic.markdown("## 👤")
+        c_name.markdown(f"**@{author}**")
+        c_name.caption(f"🕒 {timestamp}")
+
+    # Helper to render a full post card
     def render_post(post, prefix):
         post_id = post["id"]
         author = post["username"]
         with st.container(border=True):
             c1, c2 = st.columns([3, 1])
-            c1.markdown(f"### @{author}")
-            c1.caption(f"🕒 {post['time']}")
+            render_author_header(c1, author, post["time"])
 
-            # Show Delete button on own posts, or Follow/Following button on other users' posts
             if author == me:
                 if c2.button("🗑️", key=f"{prefix}_del_{post_id}", help="Delete post", use_container_width=True):
                     supabase.table("posts").delete().eq("id", post_id).execute()
@@ -141,7 +156,7 @@ else:
                 st.write(post["text"])
 
             act1, act2 = st.columns(2)
-            if act1.button(f"❤️ {post['likes']} Likes", key=f"{prefix}_like_{post_id}", use_container_width=True):
+            if act1.button(f"❤️ {post['likes']} Likes", key=f"like_{prefix}_{post_id}", use_container_width=True):
                 supabase.table("posts").update({"likes": post["likes"] + 1}).eq("id", post_id).execute()
                 st.rerun()
 
@@ -149,7 +164,7 @@ else:
             with act2.expander(f"💬 {len(post_comments)} Comments"):
                 for comment in post_comments:
                     st.write(f"• {comment}")
-                with st.form(f"{prefix}_comment_form_{post_id}", clear_on_submit=True):
+                with st.form(f"comment_form_{prefix}_{post_id}", clear_on_submit=True):
                     reply = st.text_input("Add a comment...", label_visibility="collapsed", placeholder="Add a comment...")
                     if st.form_submit_button("Post", use_container_width=True):
                         if reply.strip():
@@ -157,67 +172,51 @@ else:
                             supabase.table("posts").update({"comments": updated}).eq("id", post_id).execute()
                             st.rerun()
 
-    # Fetch all posts once
-    all_posts = supabase.table("posts").select("*").order("id", desc=True).execute().data
-
-    # --- TAB 1: FOR YOU FEED (ALL POSTS) ---
+    # --- TAB 1: FOR YOU FEED ---
     with nav_feed:
         for post in all_posts:
             render_post(post, "foryou")
 
-    # --- TAB 2: FOLLOWING FEED (ONLY CREATORS YOU FOLLOW) ---
+    # --- TAB 2: FOLLOWING FEED ---
     with nav_following:
         followed_posts = [p for p in all_posts if p["username"] in my_following_list]
         if len(followed_posts) == 0:
-            st.info("You aren't following anyone with posts yet—tap **+ Follow** on creators in the **🔥 For You** tab!")
+            st.info("You aren't following anyone with posts yet—tap **+ Follow** on creators in **🔥 For You** or **🔍 Explore**!")
         else:
             for post in followed_posts:
                 render_post(post, "following")
 
-    # --- TAB 3: CREATE POST ---
-    with nav_create:
-        st.subheader("➕ Post to SteveSocial")
-        with st.form("create_post_form", clear_on_submit=True):
-            uploaded_file = st.file_uploader("Upload a short video (MP4) or photo (JPG/PNG)", type=["mp4", "mov", "jpg", "jpeg", "png"])
-            caption = st.text_area("Write a caption...", placeholder="Say something catchy... #SteveSocial")
-            post_btn = st.form_submit_button("🚀 Publish Post", type="primary", use_container_width=True)
+    # --- TAB 3: EXPLORE & SEARCH ---
+    with nav_explore:
+        st.subheader("🔍 Explore Creators & Posts")
+        query = st.text_input("Search by username or caption...", placeholder="Type a name or keyword...")
 
-            if post_btn:
-                if caption.strip() or uploaded_file is not None:
-                    media_public_url = None
-                    if uploaded_file is not None:
-                        file_ext = uploaded_file.name.split(".")[-1]
-                        file_name = f"{me}_{int(time.time())}.{file_ext}"
-                        file_bytes = uploaded_file.read()
-                        supabase.storage.from_("media").upload(file_name, file_bytes, {"content-type": uploaded_file.type})
-                        media_public_url = supabase.storage.from_("media").get_public_url(file_name)
-
-                    supabase.table("posts").insert({
-                        "username": me,
-                        "time": datetime.now().strftime("%I:%M %p"),
-                        "text": caption.strip(),
-                        "likes": 0,
-                        "comments": [],
-                        "media_url": media_public_url
-                    }).execute()
-                    st.success("Published! Switch to the 🔥 For You tab to view it.")
-                    st.rerun()
+        st.markdown("#### 🌟 Creators on SteveSocial")
+        matched_users = [u for u in all_users_data if query.lower() in u["username"].lower() or query.lower() in (u.get("bio") or "").lower()]
+        for u in matched_users:
+            uname = u["username"]
+            with st.container(border=True):
+                uc1, uc2, uc3 = st.columns([1, 3, 1])
+                if u.get("avatar_url"):
+                    uc1.image(u["avatar_url"], width=55)
                 else:
-                    st.warning("Please write a caption or upload a photo/video.")
+                    uc1.markdown("# 👤")
+                uc2.markdown(f"**@{uname}**")
+                uc2.caption(u.get("bio") or "Hey there! I am on SteveSocial 🎵")
+                if uname != me:
+                    if uname in my_following_list:
+                        if uc3.button("✓ Following", key=f"exp_unf_{uname}", use_container_width=True):
+                            supabase.table("follows").delete().eq("follower", me).eq("following", uname).execute()
+                            st.rerun()
+                    else:
+                        if uc3.button("+ Follow", key=f"exp_fol_{uname}", type="primary", use_container_width=True):
+                            supabase.table("follows").insert({"follower": me, "following": uname}).execute()
+                            st.rerun()
 
-    # --- TAB 4: USER PROFILE ---
-    with nav_profile:
-        st.markdown(f"## 👤 @{me}")
-        my_posts = [p for p in all_posts if p["username"] == me]
-        total_likes = sum(p["likes"] for p in my_posts)
-        followers_res = supabase.table("follows").select("follower").eq("following", me).execute()
-        my_followers_list = [row["follower"] for row in followers_res.data]
-
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Followers", len(my_followers_list))
-        m2.metric("Following", len(my_following_list))
-        m3.metric("Posts", len(my_posts))
-        m4.metric("Likes", total_likes)
-
-        with st.expander("👀 View Followers & Following Lists"):
-            col_f1, col_f2 = st.columns(2)
+        if query.strip():
+            st.markdown("#### 📝 Matching Posts")
+            matched_posts = [p for p in all_posts if query.lower() in (p.get("text") or "").lower() or query.lower() in p["username"].lower()]
+            if len(matched_posts) == 0:
+                st.caption("No matching posts found.")
+            else:
+                for post in matched_posts:
