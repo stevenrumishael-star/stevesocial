@@ -293,7 +293,7 @@ else:
                             supabase.table("posts").update({"comments": updated}).eq("id", post_id).execute()
                             send_notification(author, me, f"@{me} commented: '{reply.strip()[:30]}'")
                             st.rerun()
-page = st.session_state.active_page
+    page = st.session_state.active_page
 
     # --- 1. FOR YOU FEED + 24-HOUR STORIES BAR ---
     if page == "For You":
