@@ -222,4 +222,4 @@ else:
                 st.caption("No matching posts found.")
             else:
                 for post in matched_posts:
-                    render_post(, "explore")
+                    render_post(post, "explore")
