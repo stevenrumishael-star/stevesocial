@@ -10,6 +10,7 @@ st.set_page_config(page_title="SteveSocial", page_icon="🎵", layout="centered"
 # --- HIGH-CONTRAST TIKTOK DARK THEME CSS ---
 st.markdown("""
 <style>
+    div[data-testid="stToolbar"] { display: none !important; } 
     .stApp {
         background-color: #000000;
         color: #FFFFFF;
@@ -176,15 +177,17 @@ else:
             st.rerun()
 
     st.divider()
-    all_users_data = supabase.table("users").select("username, bio, avatar_url, security_question, saved_posts, pinned_post_id").execute().data
+    all_users_data = supabase.table("users").select("username, bio, avatar_url, security_question, saved_posts, pinned_post_id, is_private").execute().data
     user_map = {u["username"]: u for u in all_users_data}
     all_usernames = list(user_map.keys())
     my_info = user_map.get(me, {})
     my_saved_ids = my_info.get("saved_posts") or []
     my_pinned_id = my_info.get("pinned_post_id")
+    my_is_private = my_info.get("is_private") or False
 
-    following_res = supabase.table("follows").select("following").eq("follower", me).execute()
-    my_following_list = [row["following"] for row in following_res.data]
+    following_res = supabase.table("follows").select("following, status").eq("follower", me).execute().data
+    my_following_list = [row["following"] for row in following_res if (row.get("status") or "accepted") == "accepted"]
+    my_pending_sent = [row["following"] for row in following_res if row.get("status") == "pending"]
 
     all_posts = supabase.table("posts").select("*").order("id", desc=True).execute().data
 
@@ -513,20 +516,23 @@ else:
                     with st.container(border=True):
                         st.markdown(f"**{n['message']}** • <small style='color:#AAA;'>{n['time']}</small>", unsafe_allow_html=True)
 
-    # --- 5. ME (CREATOR HUB, PINNED POST, SAVED BOOKMARKS & SETTINGS) ---
+  # --- 5. ME (CREATOR HUB, FOLLOWER CONTROLS, SAVED & SETTINGS) ---
     elif page == "Me":
         p_col1, p_col2 = st.columns([1, 3])
         if my_info.get("avatar_url"):
             p_col1.image(my_info["avatar_url"], width=90)
         else:
             p_col1.markdown("# 👤")
-        p_col2.markdown(f"## @{me}")
+        privacy_badge = "🔒 Private" if my_is_private else "🌍 Public"
+        p_col2.markdown(f"## @{me} • `{privacy_badge}`")
         p_col2.write(my_info.get("bio") or "Hey there! I am on SteveSocial 🎵")
 
         my_posts = [p for p in all_posts if p["username"] == me]
         total_reactions = sum((p.get("likes") or 0) + (p.get("fire_count") or 0) + (p.get("haha_count") or 0) + (p.get("clap_count") or 0) for p in my_posts)
-        followers_res = supabase.table("follows").select("follower").eq("following", me).execute()
-        my_followers_list = [row["follower"] for row in followers_res.data]
+
+        followers_data = supabase.table("follows").select("follower, status").eq("following", me).execute().data
+        my_followers_list = [row["follower"] for row in followers_data if (row.get("status") or "accepted") == "accepted"]
+        pending_requests = [row["follower"] for row in followers_data if row.get("status") == "pending"]
 
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Followers", len(my_followers_list))
@@ -539,7 +545,8 @@ else:
             if pinned_list:
                 render_post(pinned_list[0], "pinned", is_pinned=True)
 
-        me_tab = st.radio("My Space", ["📝 My Posts", f"🔖 Saved ({len(my_saved_ids)})", "⚙️ Edit Profile"], horizontal=True, label_visibility="collapsed")
+        conn_label = f"👥 Connections ({len(pending_requests)} req)" if pending_requests else "👥 Connections"
+        me_tab = st.radio("My Space", ["📝 My Posts", conn_label, f"🔖 Saved ({len(my_saved_ids)})", "⚙️ Edit Profile"], horizontal=True, label_visibility="collapsed")
 
         if me_tab == "📝 My Posts":
             if len(my_posts) == 0:
@@ -547,6 +554,52 @@ else:
             else:
                 for post in my_posts:
                     render_post(post, "myposts")
+
+        elif "Connections" in me_tab:
+            if pending_requests:
+                st.markdown("#### ⏳ Pending Follow Requests")
+                for req_user in pending_requests:
+                    with st.container(border=True):
+                        rc1, rc2, rc3 = st.columns([3, 1, 1])
+                        rc1.markdown(f"**@{req_user}** wants to follow you")
+                        if rc2.button("✅ Approve", key=f"app_{req_user}", type="primary", use_container_width=True):
+                            supabase.table("follows").update({"status": "accepted"}).eq("follower", req_user).eq("following", me).execute()
+                            send_notification(req_user, me, f"@{me} approved your follow request!")
+                            st.rerun()
+                        if rc3.button("❌ Decline", key=f"dec_{req_user}", use_container_width=True):
+                            supabase.table("follows").delete().eq("follower", req_user).eq("following", me).execute()
+                            st.rerun()
+
+            st.markdown(f"#### 👥 Your Followers ({len(my_followers_list)})")
+            if len(my_followers_list) == 0:
+                st.caption("No followers yet.")
+            else:
+                for f_user in my_followers_list:
+                    with st.container(border=True):
+                        fc1, fc2, fc3 = st.columns([3, 2, 2])
+                        fc1.markdown(f"**@{f_user}**")
+                        if f_user not in my_following_list:
+                            if fc2.button("+ Follow Back", key=f"fb_{f_user}", type="primary", use_container_width=True):
+                                supabase.table("follows").insert({"follower": me, "following": f_user, "status": "accepted"}).execute()
+                                send_notification(f_user, me, f"@{me} followed you back!")
+                                st.rerun()
+                        else:
+                            fc2.caption("✓ Mutual")
+                        if fc3.button("✖ Remove", key=f"rem_{f_user}", use_container_width=True):
+                            supabase.table("follows").delete().eq("follower", f_user).eq("following", me).execute()
+                            st.rerun()
+
+            st.markdown(f"#### ➡️ People You Follow ({len(my_following_list)})")
+            if len(my_following_list) == 0:
+                st.caption("You aren't following anyone yet.")
+            else:
+                for fg_user in my_following_list:
+                    with st.container(border=True):
+                        gc1, gc2 = st.columns([4, 2])
+                        gc1.markdown(f"**@{fg_user}**")
+                        if gc2.button("Unfollow", key=f"unf_me_{fg_user}", use_container_width=True):
+                            supabase.table("follows").delete().eq("follower", me).eq("following", fg_user).execute()
+                            st.rerun()
 
         elif "Saved" in me_tab:
             saved_posts = [p for p in all_posts if p["id"] in my_saved_ids]
@@ -560,6 +613,7 @@ else:
             with st.form("edit_profile_form"):
                 new_avatar = st.file_uploader("Upload Profile Picture (JPG/PNG)", type=["jpg", "jpeg", "png"])
                 new_bio = st.text_input("Your Bio", value=my_info.get("bio") or "")
+                new_private = st.toggle("🔒 Private Account (Require approval for new followers)", value=my_is_private)
                 new_sec_q = st.selectbox("Security Question", [
                     "What is your favorite city?",
                     "What is your favorite football team?",
@@ -567,7 +621,7 @@ else:
                 ])
                 new_sec_a = st.text_input("New Security Answer (leave blank to keep current)")
                 if st.form_submit_button("Save Profile", type="primary", use_container_width=True):
-                    update_data = {"bio": new_bio.strip(), "security_question": new_sec_q}
+                    update_data = {"bio": new_bio.strip(), "is_private": new_private, "security_question": new_sec_q}
                     if new_sec_a.strip():
                         update_data["security_answer"] = new_sec_a.strip().lower()
                     if new_avatar is not None:
@@ -583,6 +637,7 @@ else:
         if st.button("🚪 Logout", use_container_width=True):
             st.session_state.logged_in_user = None
             st.rerun()
+ 
 
 st.divider()
 st.caption("Created by **Steve Ngowi** 🇹🇿")
