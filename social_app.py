@@ -7,9 +7,10 @@ st.set_page_config(page_title="SteveSocial", page_icon="💬")
 # --- 1. CONNECT TO SUPABASE DATABASE ---
 @st.cache_resource
 def init_supabase():
-    url = st.secrets["SUPABASE_URL"]
-    key = st.secrets["SUPABASE_KEY"]
+    url = "https://ywljisbwkcpryjuncnbe.supabase.co"
+    key = "sb_publishable_KKAJHL2CYzhFXE2DbVCMww_WqgxJKfm"
     return create_client(url, key)
+
 
 supabase = init_supabase()
 
