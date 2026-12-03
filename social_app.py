@@ -5,6 +5,9 @@ import time
 import re
 import random
 import hashlib
+import qrcode
+from io import BytesIO
+
 from collections import Counter
 
 st.set_page_config(page_title="SteveSocial 3.0", page_icon="🎵", layout="centered")
@@ -170,6 +173,14 @@ if st.session_state.logged_in_user is None:
                                 "security_answer": hash_secret(clean_ans),
                                 "coins": 100
                             }).execute()
+                     ref_by = st.query_params.get("ref", "").strip().lower()
+                     if ref_by and ref_by != clean_new:
+                         ref_user = supabase.table("users").select("coins").eq("username", ref_by).execute().data
+                         if ref_user:
+                             supabase.table("users").update({"coins": (ref_user[0].get("coins") or 100) + 30}).eq("username", ref_by).execute()
+                             supabase.table("users").update({"coins": 130}).eq("username", clean_new).execute()
+                             send_notification(ref_by, clean_new, f"📲 @{clean_new} joined via your QR Invite! You earned +30 🪙!")
+ 
                             st.success("Encrypted account created with 100 SteveCoins! Switch to Login.")
 
         with tab3:
@@ -750,6 +761,16 @@ elif page == "Me":
                 st.rerun()
         else:
             w3.button("✅ Claimed Today", disabled=True, use_container_width=True)
+    with st.expander("📲 My QR Code Invite Link (Earn +30 🪙 per friend!)"):
+        invite_url = f"https://SteveSocial.streamlit.app/?ref={me}"
+        qr_img = qrcode.make(invite_url)
+        buf = BytesIO()
+        qr_img.save(buf, format="PNG")
+        qc1, qc2 = st.columns([1, 2])
+        qc1.image(buf.getvalue(), width=150)
+        qc2.markdown(f"**Scan to join SteveSocial & follow @{me}!**")
+        qc2.code(invite_url, language=None)
+        qc2.download_button("⬇️ Download QR Code", data=buf.getvalue(), file_name=f"stevesocial_{me}_qr.png", mime="image/png", use_container_width=True)
 
         my_posts = [p for p in all_posts if p["username"] == me]
         me_tab = st.radio("My Space", ["📝 My Posts", "🏪 VIP Store", "👥 Connections", "⚙️ Security & Profile"], horizontal=True, label_visibility="collapsed")
