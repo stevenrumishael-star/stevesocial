@@ -529,8 +529,8 @@ if page == "Home":
         elif feed_choice == "🏆 Top Ranked":
             for post in sorted(all_posts, key=get_post_score, reverse=True):
                 render_post(post, "ranked")
-    # --- 2. EXPLORE ---
-    elif page == "Explore":
+# --- 2. EXPLORE ---
+elif page == "Explore":
         st.subheader("🔍 Explore & Discover")
         st.markdown("#### 🏆 Top Creators Leaderboard")
         ranked_creators = sorted(all_users_data, key=lambda u: sum(get_post_score(p) for p in all_posts if p["username"] == u["username"]), reverse=True)[:3]
@@ -595,8 +595,8 @@ if page == "Home":
                             send_notification(uname, me, f"@{me} started following you!")
                             st.rerun()
 
-    # --- 3. COMMUNITY HUB (CHANNELS + MARKETPLACE) ---
-    elif page == "Hub":
+# --- 3. COMMUNITY HUB (CHANNELS + MARKETPLACE) ---
+elif page == "Hub":
         hub_tab1, hub_tab2 = st.tabs(["📢 Telegram Channels", "🛍️ Local Marketplace"])
         with hub_tab1:
             st.subheader("📢 Community Channels")
@@ -656,8 +656,8 @@ if page == "Home":
                         supabase.table("messages").insert({"sender": me, "receiver": it["seller"], "text": f"🛍️ Hi @{it['seller']}! Is **{it['title']}** ({it['price']}) available?", "time": datetime.now().strftime("%I:%M %p"), "is_read": False}).execute()
                         st.session_state.active_page = "Inbox"
                         st.rerun()
-    # --- 4. CREATE ---
-    elif page == "Create":
+# --- 4. CREATE ---
+elif page == "Create":
         st.subheader("➕ Create a New Post, Audio Note or Poll")
         if st.button("✨ Generate Smart Caption & Hashtags", use_container_width=True):
             st.session_state.draft_caption = random.choice([
@@ -696,8 +696,8 @@ if page == "Home":
                     st.session_state.active_page = "Home"
                     st.rerun()
 
-    # --- 5. INBOX ---
-    elif page == "Inbox":
+# --- 5. INBOX ---
+elif page == "Inbox":
         inbox_mode = st.radio("Inbox", [f"💬 Direct Messages ({unread_msgs})", f"🔔 Alerts ({unread_notifs})"], horizontal=True, label_visibility="collapsed")
         if "Direct Messages" in inbox_mode:
             other_users = [u for u in all_usernames if u != me and u not in my_blocked]
@@ -729,8 +729,8 @@ if page == "Home":
             for n in supabase.table("notifications").select("*").eq("recipient", me).order("id", desc=True).limit(25).execute().data:
                 with st.container(border=True):
                     st.markdown(f"**{n['message']}** • <small>{n['time']}</small>", unsafe_allow_html=True)
-    # --- 6. ME (VIP COIN STORE + 2-STEP PIN + CONNECTIONS + SETTINGS) ---
-    elif page == "Me":
+# --- 6. ME (VIP COIN STORE + 2-STEP PIN + CONNECTIONS + SETTINGS) ---
+elif page == "Me":
         p_col1, p_col2 = st.columns([1, 3])
         if my_info.get("avatar_url"):
             p_col1.image(my_info["avatar_url"], width=90)
@@ -827,8 +827,8 @@ if page == "Home":
             st.session_state.logged_in_user = None
             st.rerun()
 
-    # --- 7. FOUNDER ADMIN CONTROL CENTER (EXCLUSIVE TO @steve) ---
-    elif page == "Admin" and me == "steve":
+# --- 7. FOUNDER ADMIN CONTROL CENTER (EXCLUSIVE TO @steve) ---
+elif page == "Admin" and me == "steve":
         st.subheader("🛡️ Founder Control Center (@steve)")
         a1, a2, a3 = st.columns(3)
         a1.metric("Total Users", len(all_users_data))
