@@ -882,22 +882,23 @@ elif page == "Admin" and me == "steve":
                         st.rerun()
 
         st.markdown("#### 🔑 Help a User Reset Password or Clear PIN")
-                other_members = [u["username"] for u in all_users_data if u["username"] != "steve"]
-                if other_members:
-                    with st.form("admin_reset_user_form", clear_on_submit=True):
-                        rc1, rc2 = st.columns(2)
-                        target_u = rc1.selectbox("Select User", other_members)
-                        temp_pass = rc2.text_input("New Temporary Password", placeholder="e.g., steve2026")
-                        clear_pin = st.checkbox("Also remove their 4-Digit 2-Step Login PIN", value=True)
-                        if st.form_submit_button("Reset User Password 🔓", type="primary", use_container_width=True):
-                            if temp_pass.strip():
-                                reset_payload = {"password": hash_secret(temp_pass.strip())}
-                                if clear_pin:
-                                    reset_payload["login_pin"] = None
-                                supabase.table("users").update(reset_payload).eq("username", target_u).execute()
-                                st.success(f"Password for @{target_u} has been reset!")
-                            else:
-                                st.warning("Enter a temporary password first.")
+        other_members = [u["username"] for u in all_users_data if u["username"] != "steve"]
+        if other_members:
+            with st.form("admin_reset_user_form", clear_on_submit=True):
+                rc1, rc2 = st.columns(2)
+                target_u = rc1.selectbox("Select User", other_members)
+                temp_pass = rc2.text_input("New Temporary Password", placeholder="e.g., steve2026")
+                clear_pin = st.checkbox("Also remove their 4-Digit 2-Step Login PIN", value=True)
+                if st.form_submit_button("Reset User Password 🔓", type="primary", use_container_width=True):
+                    if temp_pass.strip():
+                        reset_payload = {"password": hash_secret(temp_pass.strip())}
+                        if clear_pin:
+                            reset_payload["login_pin"] = None
+                        supabase.table("users").update(reset_payload).eq("username", target_u).execute()
+                        st.success(f"Password for @{target_u} has been reset!")
+                    else:
+                        st.warning("Enter a temporary password first.")
+
                        
 
 st.divider()
