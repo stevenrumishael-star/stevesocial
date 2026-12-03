@@ -3,14 +3,15 @@ from supabase import create_client, ClientOptions
 from datetime import datetime, timezone, timedelta
 import time
 import re
+import random
 from collections import Counter
 
-st.set_page_config(page_title="SteveSocial", page_icon="🎵", layout="centered")
+st.set_page_config(page_title="SteveSocial 2.0", page_icon="🎵", layout="centered")
 
-# --- HIGH-CONTRAST TIKTOK DARK THEME CSS ---
+# --- MODERN DARK NEON SUPER-APP CSS ---
 st.markdown("""
 <style>
-    div[data-testid="stToolbar"] { display: none !important; } 
+    div[data-testid="stToolbar"] { display: none !important; }
     .stApp {
         background-color: #000000;
         color: #FFFFFF;
@@ -25,10 +26,15 @@ st.markdown("""
         font-weight: bold !important;
         border-radius: 10px !important;
     }
-    div.stButton > button[kind="secondary"], div.stFormSubmitButton > button[kind="secondary"] {
+    div.stButton > button, div.stFormSubmitButton > button[kind="secondary"] {
         background-color: #1F1F1F !important;
         color: #FFFFFF !important;
         border: 1px solid #444444 !important;
+        border-radius: 10px !important;
+    }
+    details summary, div[data-testid="stExpander"] summary {
+        background-color: #1A1A1A !important;
+        color: #FFFFFF !important;
         border-radius: 10px !important;
     }
     div[data-testid="stVerticalBlockBorderWrapper"], div[data-testid="stForm"] {
@@ -50,9 +56,6 @@ st.markdown("""
     header[data-testid="stHeader"] {
         background-color: rgba(0,0,0,0);
     }
-    div.stButton > button { background-color: #1F1F1F !important; color: #FFFFFF !important; border: 1px solid #444444 !important; border-radius: 10px !important; }
-    details summary, div[data-testid="stExpander"] summary { background-color: #1A1A1A !important; color: #FFFFFF !important; border-radius: 10px !important; }
-
 </style>
 """, unsafe_allow_html=True)
 
@@ -70,6 +73,8 @@ if "active_page" not in st.session_state:
     st.session_state.active_page = "Home"
 if "selected_hashtag" not in st.session_state:
     st.session_state.selected_hashtag = ""
+if "draft_caption" not in st.session_state:
+    st.session_state.draft_caption = ""
 
 def send_notification(recipient, actor, message):
     if recipient != actor:
@@ -81,10 +86,10 @@ def send_notification(recipient, actor, message):
             "is_read": False
         }).execute()
 
-# --- 2. LOGIN, SIGN-UP & PASSWORD RESET SCREEN ---
+# --- 2. LOGIN, SIGN-UP & PASSWORD RESET ---
 if st.session_state.logged_in_user is None:
-    st.markdown("<h1 style='text-align: center;'>🎵 SteveSocial</h1>", unsafe_allow_html=True)
-    st.markdown("<p style='text-align: center; color: #AAAAAA;'>Watch, React, Vote, Explore & Chat</p>", unsafe_allow_html=True)
+    st.markdown("<h1 style='text-align: center;'>🎵 SteveSocial 2.0</h1>", unsafe_allow_html=True)
+    st.markdown("<p style='text-align: center; color: #AAAAAA;'>Social Feed • Channels • Marketplace • Statuses • Voice Chat</p>", unsafe_allow_html=True)
 
     tab1, tab2, tab3 = st.tabs(["🔑 Login", "✨ Create Account", "🔓 Reset Password"])
 
@@ -92,8 +97,7 @@ if st.session_state.logged_in_user is None:
         with st.form("login_form"):
             login_user = st.text_input("Username")
             login_pass = st.text_input("Password", type="password")
-            submitted = st.form_submit_button("Login", type="primary", use_container_width=True)
-            if submitted:
+            if st.form_submit_button("Login", type="primary", use_container_width=True):
                 clean_user = login_user.strip().lower()
                 clean_pass = login_pass.strip()
                 res = supabase.table("users").select("*").eq("username", clean_user).eq("password", clean_pass).execute()
@@ -108,19 +112,18 @@ if st.session_state.logged_in_user is None:
         with st.form("signup_form"):
             new_user = st.text_input("Choose a Username")
             new_pass = st.text_input("Choose a Password", type="password")
-            sec_q = st.selectbox("Security Question (for password recovery):", [
+            sec_q = st.selectbox("Security Question:", [
                 "What is your favorite city?",
                 "What is your favorite football team?",
                 "What was your first school's name?"
             ])
             sec_a = st.text_input("Your Security Answer")
-            signed_up = st.form_submit_button("Sign Up", type="primary", use_container_width=True)
-            if signed_up:
+            if st.form_submit_button("Sign Up (+100 Free SteveCoins 🪙)", type="primary", use_container_width=True):
                 clean_new = new_user.strip().lower()
                 clean_new_pass = new_pass.strip()
                 clean_ans = sec_a.strip().lower()
                 if clean_new == "" or clean_new_pass == "" or clean_ans == "":
-                    st.warning("Please fill in all fields including your security answer.")
+                    st.warning("Please fill in all fields.")
                 else:
                     existing = supabase.table("users").select("*").eq("username", clean_new).execute()
                     if len(existing.data) > 0:
@@ -130,9 +133,10 @@ if st.session_state.logged_in_user is None:
                             "username": clean_new,
                             "password": clean_new_pass,
                             "security_question": sec_q,
-                            "security_answer": clean_ans
+                            "security_answer": clean_ans,
+                            "coins": 100
                         }).execute()
-                        st.success("Account created! Switch to the Login tab.")
+                        st.success("Account created with 100 SteveCoins! Switch to Login.")
 
     with tab3:
         st.subheader("🔓 Recover Your Account")
@@ -151,24 +155,25 @@ if st.session_state.logged_in_user is None:
                         saved_ans = (user_check[0].get("security_answer") or "").strip().lower()
                         if ans_input.strip().lower() == saved_ans and new_p.strip() != "":
                             supabase.table("users").update({"password": new_p.strip()}).eq("username", reset_user).execute()
-                            st.success("Password updated! Switch to the Login tab.")
+                            st.success("Password updated! Switch to Login.")
                         else:
-                            st.error("Incorrect security answer or empty password.")
+                            st.error("Incorrect answer or empty password.")
 
-# --- 3. MAIN 5-TAB SUPER-APP ---
+# --- 3. MAIN 6-TAB SUPER-APP ---
 else:
     me = st.session_state.logged_in_user
+    supabase.table("users").update({"last_seen": datetime.now(timezone.utc).isoformat()}).eq("username", me).execute()
 
     unread_msgs = len(supabase.table("messages").select("id").eq("receiver", me).eq("is_read", False).execute().data)
     unread_notifs = len(supabase.table("notifications").select("id").eq("recipient", me).eq("is_read", False).execute().data)
     total_unread = unread_msgs + unread_notifs
-    inbox_label = f"💬 Inbox ({total_unread})" if total_unread > 0 else "💬 Inbox"
+    inbox_label = f"💬 ({total_unread})" if total_unread > 0 else "💬 Inbox"
 
-    # 5 Clean Top-Level Navigation Buttons (Home, Explore, Create, Inbox, Me)
-    nav_cols = st.columns(5)
+    nav_cols = st.columns(6)
     pages = [
         ("Home", "🏠 Home"),
         ("Explore", "🔍 Explore"),
+        ("Hub", "🌐 Hub"),
         ("Create", "➕ Create"),
         ("Inbox", inbox_label),
         ("Me", "👤 Me"),
@@ -180,17 +185,17 @@ else:
             st.rerun()
 
     st.divider()
-    all_users_data = supabase.table("users").select("username, bio, avatar_url, security_question, saved_posts, pinned_post_id, is_private").execute().data
+    all_users_data = supabase.table("users").select("username, bio, avatar_url, security_question, saved_posts, pinned_post_id, is_private, is_verified, last_seen, coins, streak_days, last_claim_date").execute().data
     user_map = {u["username"]: u for u in all_users_data}
     all_usernames = list(user_map.keys())
     my_info = user_map.get(me, {})
     my_saved_ids = my_info.get("saved_posts") or []
     my_pinned_id = my_info.get("pinned_post_id")
     my_is_private = my_info.get("is_private") or False
+    my_coins = my_info.get("coins") if my_info.get("coins") is not None else 100
 
     following_res = supabase.table("follows").select("following, status").eq("follower", me).execute().data
     my_following_list = [row["following"] for row in following_res if (row.get("status") or "accepted") == "accepted"]
-    my_pending_sent = [row["following"] for row in following_res if row.get("status") == "pending"]
 
     all_posts = supabase.table("posts").select("*").order("id", desc=True).execute().data
 
@@ -203,12 +208,26 @@ else:
     def format_caption_with_hashtags(text):
         return re.sub(r"(#\w+)", r"<span style='color:#25F4EE; font-weight:bold;'>\1</span>", text)
 
+    def get_user_badges(uname):
+        u_obj = user_map.get(uname, {})
+        badge = " ☑️" if u_obj.get("is_verified") else ""
+        online_dot = ""
+        if u_obj.get("last_seen"):
+            try:
+                last_dt = datetime.fromisoformat(u_obj["last_seen"].replace("Z", "+00:00"))
+                if (datetime.now(timezone.utc) - last_dt).total_seconds() < 300:
+                    online_dot = " 🟢"
+            except Exception:
+                pass
+        return f"**@{uname}**{badge}{online_dot}"
+
     def get_post_score(post):
         return (
             (post.get("likes") or 0)
             + (post.get("fire_count") or 0)
             + (post.get("haha_count") or 0)
             + (post.get("clap_count") or 0)
+            + (post.get("tips_received") or 0)
             + len(post.get("comments") or []) * 2
         )
 
@@ -228,8 +247,9 @@ else:
             else:
                 c_pic.markdown("## 👤")
 
-            c_name.markdown(f"**@{author}**")
-            c_name.caption(f"🕒 {post['time']}")
+            c_name.markdown(get_user_badges(author))
+            tips_txt = f" • 🪙 {post.get('tips_received') or 0} tips" if (post.get("tips_received") or 0) > 0 else ""
+            c_name.caption(f"🕒 {post['time']}{tips_txt}")
 
             if author == me:
                 b_pin, b_del = c_act.columns(2)
@@ -248,9 +268,11 @@ else:
                         st.rerun()
                 else:
                     if c_act.button("+ Follow", key=f"{prefix}_follow_{post_id}", type="primary", use_container_width=True):
-                        supabase.table("follows").insert({"follower": me, "following": author}).execute()
+                        supabase.table("follows").insert({"follower": me, "following": author, "status": "accepted"}).execute()
                         send_notification(author, me, f"@{me} started following you!")
                         st.rerun()
+if post.get("repost_of_user"):
+                st.info(f"🔄 **Reposted from @{post['repost_of_user']}:** {post.get('repost_of_text') or ''}")
 
             media_url = post.get("media_url")
             if media_url:
@@ -258,6 +280,9 @@ else:
                     st.video(media_url)
                 else:
                     st.image(media_url, use_container_width=True)
+
+            if post.get("audio_url"):
+                st.audio(post["audio_url"])
 
             if post["text"]:
                 st.markdown(format_caption_with_hashtags(post["text"]), unsafe_allow_html=True)
@@ -285,7 +310,6 @@ else:
                         send_notification(author, me, f"@{me} voted on your poll!")
                         st.rerun()
 
-            # 4 Multi-Reactions + Bookmark Save Button
             r1, r2, r3, r4, r5 = st.columns(5)
             if r1.button(f"❤️ {post.get('likes') or 0}", key=f"like_{prefix}_{post_id}", use_container_width=True):
                 supabase.table("posts").update({"likes": (post.get("likes") or 0) + 1}).eq("id", post_id).execute()
@@ -311,8 +335,9 @@ else:
                 supabase.table("users").update({"saved_posts": updated_saved}).eq("username", me).execute()
                 st.rerun()
 
+            c_com, c_rep, c_tip = st.columns([2, 1, 1])
             post_comments = post.get("comments") or []
-            with st.expander(f"💬 {len(post_comments)} Comments"):
+            with c_com.expander(f"💬 {len(post_comments)} Comments"):
                 for comment in post_comments:
                     st.write(f"• {comment}")
                 with st.form(f"comment_form_{prefix}_{post_id}", clear_on_submit=True):
@@ -323,9 +348,36 @@ else:
                             supabase.table("posts").update({"comments": updated}).eq("id", post_id).execute()
                             send_notification(author, me, f"@{me} commented: '{reply.strip()[:30]}'")
                             st.rerun()
+
+            if author != me:
+                if c_rep.button("🔄 Repost", key=f"repost_{prefix}_{post_id}", use_container_width=True):
+                    supabase.table("posts").insert({
+                        "username": me,
+                        "time": datetime.now().strftime("%I:%M %p"),
+                        "text": f"Sharing from @{author}! #SteveSocial",
+                        "likes": 0, "fire_count": 0, "haha_count": 0, "clap_count": 0,
+                        "comments": [],
+                        "media_url": post.get("media_url"),
+                        "audio_url": post.get("audio_url"),
+                        "repost_of_user": author,
+                        "repost_of_text": post.get("text") or ""
+                    }).execute()
+                    send_notification(author, me, f"@{me} reposted 🔄 your post!")
+                    st.rerun()
+
+                if c_tip.button("🎁 +10 🪙", key=f"tip_{prefix}_{post_id}", help="Tip 10 SteveCoins", use_container_width=True):
+                    if my_coins >= 10:
+                        author_coins = author_info.get("coins") if author_info.get("coins") is not None else 100
+                        supabase.table("users").update({"coins": my_coins - 10}).eq("username", me).execute()
+                        supabase.table("users").update({"coins": author_coins + 10}).eq("username", author).execute()
+                        supabase.table("posts").update({"tips_received": (post.get("tips_received") or 0) + 10}).eq("id", post_id).execute()
+                        send_notification(author, me, f"@{me} tipped you 🎁 10 SteveCoins!")
+                        st.rerun()
+                    else:
+                        st.warning("Not enough SteveCoins!")
     page = st.session_state.active_page
 
-    # --- 1. HOME (WHATSAPP-STYLE STATUS + FOR YOU / FOLLOWING / TOP RANKED) ---
+    # --- 1. HOME (WHATSAPP STATUS + FEEDS) ---
     if page == "Home":
         cutoff_24h = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
         active_stories = supabase.table("stories").select("*").gte("created_at", cutoff_24h).order("id", desc=True).execute().data
@@ -348,11 +400,8 @@ else:
                                 supabase.storage.from_("media").upload(s_fname, st_media.read(), {"content-type": st_media.type})
                                 st_url = supabase.storage.from_("media").get_public_url(s_fname)
                             supabase.table("stories").insert({
-                                "username": me,
-                                "text": story_txt.strip(),
-                                "bg_color": story_bg,
-                                "media_url": st_url,
-                                "viewers": []
+                                "username": me, "text": story_txt.strip(), "bg_color": story_bg,
+                                "media_url": st_url, "viewers": []
                             }).execute()
                             st.rerun()
                         else:
@@ -362,21 +411,14 @@ else:
                 if len(active_stories) == 0:
                     st.caption("No active statuses right now—switch to **➕ Add My Status** to share yours!")
                 else:
-                    # Horizontal status selector strip
                     status_options = [f"@{s['username']} ({s['id']})" for s in active_stories]
-                    selected_label = st.radio(
-                        "Tap a creator's status to view:",
-                        status_options,
-                        horizontal=True,
-                        label_visibility="collapsed"
-                    )
+                    selected_label = st.radio("Tap a creator's status to view:", status_options, horizontal=True, label_visibility="collapsed")
                     sel_idx = status_options.index(selected_label)
                     current_st = active_stories[sel_idx]
                     st_id = current_st["id"]
                     st_owner = current_st["username"]
                     viewers_list = current_st.get("viewers") or []
 
-                    # Record view automatically when opened by another user
                     if st_owner != me and me not in viewers_list:
                         viewers_list = viewers_list + [me]
                         supabase.table("stories").update({"viewers": viewers_list}).eq("id", st_id).execute()
@@ -402,7 +444,6 @@ else:
                                 unsafe_allow_html=True
                             )
 
-                        # Owner sees who viewed; others can send a direct reply
                         if st_owner == me:
                             with st.expander(f"👁️ Viewed by {len(viewers_list)} people"):
                                 if len(viewers_list) == 0:
@@ -416,13 +457,12 @@ else:
                                 if st.form_submit_button("Send Status Reply 💬", use_container_width=True):
                                     if st_reply.strip():
                                         supabase.table("messages").insert({
-                                            "sender": me,
-                                            "receiver": st_owner,
+                                            "sender": me, "receiver": st_owner,
                                             "text": f"🟢 *Replied to your status*: {st_reply.strip()}",
-                                            "time": datetime.now().strftime("%I:%M %p"),
-                                            "is_read": False
+                                            "time": datetime.now().strftime("%I:%M %p"), "is_read": False
                                         }).execute()
                                         st.success(f"Reply sent to @{st_owner}'s Inbox!")
+
         feed_choice = st.radio("Feed Filter", ["🔥 For You", "👥 Following", "🏆 Top Ranked"], horizontal=True, label_visibility="collapsed")
 
         if feed_choice == "🔥 For You":
@@ -439,10 +479,24 @@ else:
             ranked_posts = sorted(all_posts, key=get_post_score, reverse=True)
             for post in ranked_posts:
                 render_post(post, "ranked")
-
-    # --- 2. EXPLORE (2-COLUMN VISUAL GALLERY + TRENDING HASHTAGS + CREATORS) ---
+    # --- 2. EXPLORE (LEADERBOARD + GALLERY + HASHTAGS) ---
     elif page == "Explore":
         st.subheader("🔍 Explore & Discover")
+
+        st.markdown("#### 🏆 Top Creators Leaderboard")
+        ranked_creators = sorted(
+            all_users_data,
+            key=lambda u: sum(get_post_score(p) for p in all_posts if p["username"] == u["username"]),
+            reverse=True
+        )[:3]
+        if ranked_creators:
+            l_cols = st.columns(len(ranked_creators))
+            medals = ["🥇", "🥈", "🥉"]
+            for i, rc in enumerate(ranked_creators):
+                score_val = sum(get_post_score(p) for p in all_posts if p["username"] == rc["username"])
+                v_mark = " ☑️" if rc.get("is_verified") else ""
+                l_cols[i].metric(f"{medals[i]} @{rc['username']}{v_mark}", f"{score_val} pts")
+
         if trending_tags:
             st.markdown("#### 🔥 Trending Hashtags")
             tag_cols = st.columns(len(trending_tags))
@@ -487,7 +541,7 @@ else:
                     uc1.image(u["avatar_url"], width=55)
                 else:
                     uc1.markdown("# 👤")
-                uc2.markdown(f"**@{uname}**")
+                uc2.markdown(get_user_badges(uname))
                 uc2.caption(u.get("bio") or "Hey there! I am on SteveSocial 🎵")
                 if uname != me:
                     if uname in my_following_list:
@@ -496,23 +550,124 @@ else:
                             st.rerun()
                     else:
                         if uc3.button("+ Follow", key=f"exp_fol_{uname}", type="primary", use_container_width=True):
-                            supabase.table("follows").insert({"follower": me, "following": uname}).execute()
+                            supabase.table("follows").insert({"follower": me, "following": uname, "status": "accepted"}).execute()
                             send_notification(uname, me, f"@{me} started following you!")
                             st.rerun()
-    # --- 3. CREATE POST OR POLL ---
+
+    # --- 3. COMMUNITY HUB (TELEGRAM CHANNELS + FACEBOOK MARKETPLACE) ---
+    elif page == "Hub":
+        hub_tab1, hub_tab2 = st.tabs(["📢 Telegram Channels", "🛍️ Local Marketplace"])
+
+        with hub_tab1:
+            st.subheader("📢 Community Channels & Group Rooms")
+            with st.expander("➕ Create a New Channel"):
+                with st.form("new_channel_form", clear_on_submit=True):
+                    ch_name = st.text_input("Channel Name", placeholder="e.g., Mwanza Tech & Coding")
+                    ch_desc = st.text_input("Description", placeholder="What is this channel about?")
+                    if st.form_submit_button("Launch Channel 🚀", type="primary", use_container_width=True):
+                        if ch_name.strip():
+                            supabase.table("channels").insert({
+                                "name": ch_name.strip(), "description": ch_desc.strip(),
+                                "owner": me, "members": [me]
+                            }).execute()
+                            st.rerun()
+
+            all_channels = supabase.table("channels").select("*").order("id", desc=True).execute().data
+            if len(all_channels) == 0:
+                st.info("No channels yet—create the first community channel above!")
+            else:
+                ch_names = [f"#{c['name']} ({len(c.get('members') or [])} members)" for c in all_channels]
+                sel_ch_label = st.selectbox("Select a Channel to Enter:", ch_names)
+                sel_ch = all_channels[ch_names.index(sel_ch_label)]
+                ch_id = sel_ch["id"]
+                ch_members = sel_ch.get("members") or []
+
+                with st.container(border=True):
+                    cc1, cc2 = st.columns([4, 1])
+                    cc1.markdown(f"### 📢 {sel_ch['name']}")
+                    cc1.caption(f"{sel_ch.get('description') or ''} • Created by @{sel_ch['owner']}")
+                    if me not in ch_members:
+                        if cc2.button("Join +", key=f"join_ch_{ch_id}", type="primary", use_container_width=True):
+                            supabase.table("channels").update({"members": ch_members + [me]}).eq("id", ch_id).execute()
+                            st.rerun()
+
+                    ch_msgs = supabase.table("channel_messages").select("*").eq("channel_id", ch_id).order("id", desc=False).limit(30).execute().data
+                    for cm in ch_msgs:
+                        st.markdown(f"**@{cm['sender']}** <small style='color:#AAA;'>({cm['time']})</small>: {cm['text']}", unsafe_allow_html=True)
+
+                    with st.form(f"ch_msg_form_{ch_id}", clear_on_submit=True):
+                        cm_txt = st.text_input("Broadcast message...", label_visibility="collapsed", placeholder=f"Send message to #{sel_ch['name']}...")
+                        if st.form_submit_button("Send to Channel 📢", type="primary", use_container_width=True):
+                            if cm_txt.strip():
+                                supabase.table("channel_messages").insert({
+                                    "channel_id": ch_id, "sender": me,
+                                    "text": cm_txt.strip(), "time": datetime.now().strftime("%I:%M %p")
+                                }).execute()
+                                st.rerun()
+
+        with hub_tab2:
+            st.subheader("🛍️ SteveSocial Marketplace")
+            with st.expander("➕ List an Item for Sale"):
+                with st.form("market_form", clear_on_submit=True):
+                    m_title = st.text_input("Item Name", placeholder="e.g., iPhone 13 Pro / Laptop / Sneakers")
+                    mc1, mc2 = st.columns(2)
+                    m_price = mc1.text_input("Price (TZS)", placeholder="e.g., TZS 450,000")
+                    m_loc = mc2.text_input("Location", value="Mwanza, Tanzania")
+                    m_desc = st.text_area("Details", placeholder="Condition, contact info, delivery options...")
+                    m_img = st.file_uploader("Upload Item Photo (JPG/PNG)", type=["jpg", "jpeg", "png"])
+                    if st.form_submit_button("Publish Listing 🏷️", type="primary", use_container_width=True):
+                        if m_title.strip() and m_price.strip():
+                            m_url = None
+                            if m_img is not None:
+                                m_ext = m_img.name.split(".")[-1]
+                                m_fname = f"market_{me}_{int(time.time())}.{m_ext}"
+                                supabase.storage.from_("media").upload(m_fname, m_img.read(), {"content-type": m_img.type})
+                                m_url = supabase.storage.from_("media").get_public_url(m_fname)
+                            supabase.table("market_items").insert({
+                                "seller": me, "title": m_title.strip(), "price": m_price.strip(),
+                                "location": m_loc.strip(), "description": m_desc.strip(),
+                                "image_url": m_url, "created_at": datetime.now().strftime("%b %d")
+                            }).execute()
+                            st.rerun()
+
+            items = supabase.table("market_items").select("*").order("id", desc=True).execute().data
+            if len(items) == 0:
+                st.info("No items listed yet—post the first item for sale above!")
+            else:
+                for it in items:
+                    with st.container(border=True):
+                        ic1, ic2 = st.columns([2, 3])
+                        if it.get("image_url"):
+                            ic1.image(it["image_url"], use_container_width=True)
+                        else:
+                            ic1.markdown("# 🛍️")
+                        ic2.markdown(f"### {it['title']} • `{it['price']}`")
+    # --- 4. CREATE POST, AUDIO VOICE NOTE OR POLL ---
     elif page == "Create":
-        st.subheader("➕ Create a New Post or Poll")
+        st.subheader("➕ Create a New Post, Audio Note or Poll")
+
+        if st.button("✨ Generate Smart Caption & Hashtags", use_container_width=True):
+            ideas = [
+                "Habari zenu wadau! Leo tuko vibe gani? 🔥 #SteveSocial #Tanzania #Mwanza",
+                "Focus on your goals and never give up! 💪🚀 #Motivation #SteveSocial",
+                "Weekend vibes loading... drop your favorite song below! 🎶 #Music #Vibes",
+                "Usikose kupiga kura kwenye poll yangu ya leo! 👇⚽ #Football #SteveSocial"
+            ]
+            st.session_state.draft_caption = random.choice(ideas)
+            st.rerun()
+
         with st.form("create_post_form", clear_on_submit=True):
             uploaded_file = st.file_uploader("1. Photo (JPG/PNG) or Video (MP4 under 50MB)", type=["mp4", "mov", "jpg", "jpeg", "png"])
-            caption = st.text_area("2. Caption (use #hashtags!)", placeholder="What's happening? #SteveSocial #Mwanza")
-            st.markdown("**3. Optional: Add an Interactive Poll**")
+            uploaded_audio = st.file_uploader("2. Optional: Voice Note or Audio Track (MP3/WAV/M4A)", type=["mp3", "wav", "m4a", "ogg"])
+            caption = st.text_area("3. Caption (use #hashtags!)", value=st.session_state.draft_caption, placeholder="What's happening? #SteveSocial #Mwanza")
+            st.markdown("**4. Optional: Add an Interactive Poll**")
             poll_q = st.text_input("Poll Question (leave blank for normal post)", placeholder="e.g., Simba or Yanga?")
             pc1, pc2 = st.columns(2)
             opt1 = pc1.text_input("Option 1", placeholder="e.g., Simba SC")
             opt2 = pc2.text_input("Option 2", placeholder="e.g., Yanga SC")
 
             if st.form_submit_button("🚀 Publish Post", type="primary", use_container_width=True):
-                if caption.strip() or uploaded_file is not None or poll_q.strip():
+                if caption.strip() or uploaded_file is not None or uploaded_audio is not None or poll_q.strip():
                     media_public_url = None
                     if uploaded_file is not None:
                         file_ext = uploaded_file.name.split(".")[-1]
@@ -520,26 +675,25 @@ else:
                         supabase.storage.from_("media").upload(file_name, uploaded_file.read(), {"content-type": uploaded_file.type})
                         media_public_url = supabase.storage.from_("media").get_public_url(file_name)
 
+                    audio_public_url = None
+                    if uploaded_audio is not None:
+                        a_ext = uploaded_audio.name.split(".")[-1]
+                        a_name = f"audio_{me}_{int(time.time())}.{a_ext}"
+                        supabase.storage.from_("media").upload(a_name, uploaded_audio.read(), {"content-type": uploaded_audio.type})
+                        audio_public_url = supabase.storage.from_("media").get_public_url(a_name)
+
                     supabase.table("posts").insert({
-                        "username": me,
-                        "time": datetime.now().strftime("%I:%M %p"),
-                        "text": caption.strip(),
-                        "likes": 0,
-                        "fire_count": 0,
-                        "haha_count": 0,
-                        "clap_count": 0,
-                        "comments": [],
-                        "media_url": media_public_url,
-                        "poll_question": poll_q.strip() or None,
-                        "poll_opt1": opt1.strip() or None,
-                        "poll_opt2": opt2.strip() or None
+                        "username": me, "time": datetime.now().strftime("%I:%M %p"),
+                        "text": caption.strip(), "likes": 0, "fire_count": 0, "haha_count": 0, "clap_count": 0,
+                        "comments": [], "media_url": media_public_url, "audio_url": audio_public_url,
+                        "poll_question": poll_q.strip() or None, "poll_opt1": opt1.strip() or None, "poll_opt2": opt2.strip() or None
                     }).execute()
+                    st.session_state.draft_caption = ""
                     st.session_state.active_page = "Home"
                     st.rerun()
                 else:
-                    st.warning("Please add a caption, media, or a poll.")
-
-    # --- 4. UNIFIED INBOX (DIRECT MESSAGES + ACTIVITY ALERTS) ---
+                    st.warning("Please add a caption, media, audio, or a poll.")
+    # --- 5. UNIFIED INBOX (VOICE-ENABLED DMS + ACTIVITY ALERTS) ---
     elif page == "Inbox":
         inbox_mode = st.radio("Inbox View", [f"💬 Direct Messages ({unread_msgs})", f"🔔 Activity Alerts ({unread_notifs})"], horizontal=True, label_visibility="collapsed")
 
@@ -566,18 +720,26 @@ else:
                                 st.markdown(f"<div style='text-align: right; background: #262626; padding: 10px; border-radius: 12px; margin: 6px 0;'><b>You</b> <small style='color:#AAA;'>({m['time']} {seen_mark})</small><br>{m['text']}</div>", unsafe_allow_html=True)
                             else:
                                 st.markdown(f"<div style='text-align: left; background: #1A1A2E; padding: 10px; border-radius: 12px; margin: 6px 0;'><b>@{m['sender']}</b> <small style='color:#AAA;'>({m['time']})</small><br>{m['text']}</div>", unsafe_allow_html=True)
+                            if m.get("audio_url"):
+                                st.audio(m["audio_url"])
 
                 with st.form("dm_form", clear_on_submit=True):
                     dm_text = st.text_input("Type your message:", placeholder=f"Message @{chat_partner}...")
+                    dm_audio = st.file_uploader("🎙️ Attach Voice Note (Optional)", type=["mp3", "wav", "m4a", "ogg"])
                     c_send, c_ref = st.columns([3, 1])
                     if c_send.form_submit_button("Send Message 💬", type="primary", use_container_width=True):
-                        if dm_text.strip():
+                        if dm_text.strip() or dm_audio is not None:
+                            dm_audio_url = None
+                            if dm_audio is not None:
+                                da_ext = dm_audio.name.split(".")[-1]
+                                da_name = f"dm_{me}_{int(time.time())}.{da_ext}"
+                                supabase.storage.from_("media").upload(da_name, dm_audio.read(), {"content-type": dm_audio.type})
+                                dm_audio_url = supabase.storage.from_("media").get_public_url(da_name)
                             supabase.table("messages").insert({
-                                "sender": me,
-                                "receiver": chat_partner,
-                                "text": dm_text.strip(),
+                                "sender": me, "receiver": chat_partner,
+                                "text": dm_text.strip() or "🎙️ Voice Note",
                                 "time": datetime.now().strftime("%I:%M %p"),
-                                "is_read": False
+                                "is_read": False, "audio_url": dm_audio_url
                             }).execute()
                             st.rerun()
                     if c_ref.form_submit_button("🔄 Refresh", use_container_width=True):
@@ -587,13 +749,12 @@ else:
             supabase.table("notifications").update({"is_read": True}).eq("recipient", me).eq("is_read", False).execute()
             my_notifs = supabase.table("notifications").select("*").eq("recipient", me).order("id", desc=True).limit(25).execute().data
             if len(my_notifs) == 0:
-                st.info("No alerts yet—when people react, vote on your polls, comment, or follow you, it appears here!")
+                st.info("No alerts yet—when people react, tip coins, repost, vote, or follow you, it appears here!")
             else:
                 for n in my_notifs:
                     with st.container(border=True):
                         st.markdown(f"**{n['message']}** • <small style='color:#AAA;'>{n['time']}</small>", unsafe_allow_html=True)
-
-  # --- 5. ME (CREATOR HUB, FOLLOWER CONTROLS, SAVED & SETTINGS) ---
+    # --- 6. ME (WALLET, STREAK, CREATOR HUB, CONNECTIONS & SETTINGS) ---
     elif page == "Me":
         p_col1, p_col2 = st.columns([1, 3])
         if my_info.get("avatar_url"):
@@ -601,8 +762,23 @@ else:
         else:
             p_col1.markdown("# 👤")
         privacy_badge = "🔒 Private" if my_is_private else "🌍 Public"
-        p_col2.markdown(f"## @{me} • `{privacy_badge}`")
+        v_badge = " ☑️" if my_info.get("is_verified") else ""
+        p_col2.markdown(f"## @{me}{v_badge} • `{privacy_badge}`")
         p_col2.write(my_info.get("bio") or "Hey there! I am on SteveSocial 🎵")
+
+        today_str = datetime.now().strftime("%Y-%m-%d")
+        streak_val = my_info.get("streak_days") or 1
+        w1, w2, w3 = st.columns([2, 2, 2])
+        w1.metric("🪙 SteveCoins", my_coins)
+        w2.metric("🔥 Daily Streak", f"{streak_val} days")
+        if my_info.get("last_claim_date") != today_str:
+            if w3.button("🎁 Claim +20 🪙", type="primary", use_container_width=True):
+                supabase.table("users").update({
+                    "coins": my_coins + 20, "streak_days": streak_val + 1, "last_claim_date": today_str
+                }).eq("username", me).execute()
+                st.rerun()
+        else:
+            w3.button("✅ Claimed Today", disabled=True, use_container_width=True)
 
         my_posts = [p for p in all_posts if p["username"] == me]
         total_reactions = sum((p.get("likes") or 0) + (p.get("fire_count") or 0) + (p.get("haha_count") or 0) + (p.get("clap_count") or 0) for p in my_posts)
@@ -654,7 +830,7 @@ else:
                 for f_user in my_followers_list:
                     with st.container(border=True):
                         fc1, fc2, fc3 = st.columns([3, 2, 2])
-                        fc1.markdown(f"**@{f_user}**")
+                        fc1.markdown(get_user_badges(f_user))
                         if f_user not in my_following_list:
                             if fc2.button("+ Follow Back", key=f"fb_{f_user}", type="primary", use_container_width=True):
                                 supabase.table("follows").insert({"follower": me, "following": f_user, "status": "accepted"}).execute()
@@ -673,7 +849,7 @@ else:
                 for fg_user in my_following_list:
                     with st.container(border=True):
                         gc1, gc2 = st.columns([4, 2])
-                        gc1.markdown(f"**@{fg_user}**")
+                        gc1.markdown(get_user_badges(fg_user))
                         if gc2.button("Unfollow", key=f"unf_me_{fg_user}", use_container_width=True):
                             supabase.table("follows").delete().eq("follower", me).eq("following", fg_user).execute()
                             st.rerun()
@@ -714,7 +890,6 @@ else:
         if st.button("🚪 Logout", use_container_width=True):
             st.session_state.logged_in_user = None
             st.rerun()
- 
 
 st.divider()
 st.caption("Created by **Steve Ngowi** 🇹🇿")
