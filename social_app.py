@@ -761,7 +761,7 @@ elif page == "Me":
                 st.rerun()
         else:
             w3.button("✅ Claimed Today", disabled=True, use_container_width=True)
-    with st.expander("📲 My QR Code Invite Link (Earn +30 🪙 per friend!)"):
+        with st.expander("📲 My QR Code Invite Link (Earn +30 🪙 per friend!)"):
         invite_url = f"https://SteveSocial.streamlit.app/?ref={me}"
         qr_img = qrcode.make(invite_url)
         buf = BytesIO()
