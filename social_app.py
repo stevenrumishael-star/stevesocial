@@ -863,23 +863,23 @@ elif page == "Admin" and me == "steve":
                         st.rerun()
         st.markdown("#### 👥 Manage Platform Users")
         for u in all_users_data:
-        u_name = u["username"]
-        with st.container(border=True):
-            uc1, uc2, uc3, uc4 = st.columns([3, 2, 2, 2])
-            uc1.markdown(f"{get_user_badges(u_name)} • 🪙 {u.get('coins') or 0}")
-            v_label = "Revoke ☑️" if u.get("is_verified") else "Verify ☑️"
-            if uc2.button(v_label, key=f"adm_ver_{u_name}", use_container_width=True):
-                supabase.table("users").update({"is_verified": not bool(u.get("is_verified"))}).eq("username", u_name).execute()
-                st.rerun()
-            if uc3.button("🎁 +50 🪙", key=f"adm_coin_{u_name}", use_container_width=True):
-                supabase.table("users").update({"coins": (u.get("coins") or 0) + 50}).eq("username", u_name).execute()
-                send_notification(u_name, "steve", "Founder @steve gifted you +50 🪙 SteveCoins!")
-                st.rerun()
-            if u_name != "steve":
-                if uc4.button("🚫 Ban User", key=f"adm_ban_{u_name}", use_container_width=True):
-                    supabase.table("posts").delete().eq("username", u_name).execute()
-                    supabase.table("users").delete().eq("username", u_name).execute()
+            u_name = u["username"]
+            with st.container(border=True):
+                uc1, uc2, uc3, uc4 = st.columns([3, 2, 2, 2])
+                uc1.markdown(f"{get_user_badges(u_name)} • 🪙 {u.get('coins') or 0}")
+                v_label = "Revoke ☑️" if u.get("is_verified") else "Verify ☑️"
+                if uc2.button(v_label, key=f"adm_ver_{u_name}", use_container_width=True):
+                    supabase.table("users").update({"is_verified": not bool(u.get("is_verified"))}).eq("username", u_name).execute()
                     st.rerun()
+                if uc3.button("🎁 +50 🪙", key=f"adm_coin_{u_name}", use_container_width=True):
+                    supabase.table("users").update({"coins": (u.get("coins") or 0) + 50}).eq("username", u_name).execute()
+                    send_notification(u_name, "steve", "Founder @steve gifted you +50 🪙 SteveCoins!")
+                    st.rerun()
+                if u_name != "steve":
+                    if uc4.button("🚫 Ban User", key=f"adm_ban_{u_name}", use_container_width=True):
+                        supabase.table("posts").delete().eq("username", u_name).execute()
+                        supabase.table("users").delete().eq("username", u_name).execute()
+                        st.rerun()
 
                        
 
