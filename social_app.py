@@ -436,8 +436,8 @@ def render_post(post, prefix, is_pinned=False):
                         st.success("Reported to Admin.")
     page = st.session_state.active_page
 
-    # --- 1. HOME (STATUSES + DAILY TRIVIA + FEEDS) ---
     if page == "Home":
+
         cutoff_24h = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
         active_stories = supabase.table("stories").select("*").gte("created_at", cutoff_24h).order("id", desc=True).execute().data
 
