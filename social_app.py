@@ -861,8 +861,8 @@ elif page == "Admin" and me == "steve":
                     if st.button("🗑️ Delete Reported Post", key=f"adm_del_{rp['id']}"):
                         supabase.table("posts").delete().eq("id", rp["id"]).execute()
                         st.rerun()
-st.markdown("#### 👥 Manage Platform Users")
-for u in all_users_data:
+     st.markdown("#### 👥 Manage Platform Users")
+        for u in all_users_data:
             u_name = u["username"]
             with st.container(border=True):
                 uc1, uc2, uc3, uc4 = st.columns([3, 2, 2, 2])
@@ -880,6 +880,7 @@ for u in all_users_data:
                         supabase.table("posts").delete().eq("username", u_name).execute()
                         supabase.table("users").delete().eq("username", u_name).execute()
                         st.rerun()
+                       
 
 st.divider()
 st.caption("Created by **Steve Ngowi** 🇹🇿")
