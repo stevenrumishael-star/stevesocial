@@ -762,15 +762,15 @@ elif page == "Me":
         else:
             w3.button("✅ Claimed Today", disabled=True, use_container_width=True)
         with st.expander("📲 My QR Code Invite Link (Earn +30 🪙 per friend!)"):
-        invite_url = f"https://SteveSocial.streamlit.app/?ref={me}"
-        qr_img = qrcode.make(invite_url)
-        buf = BytesIO()
-        qr_img.save(buf, format="PNG")
-        qc1, qc2 = st.columns([1, 2])
-        qc1.image(buf.getvalue(), width=150)
-        qc2.markdown(f"**Scan to join SteveSocial & follow @{me}!**")
-        qc2.code(invite_url, language=None)
-        qc2.download_button("⬇️ Download QR Code", data=buf.getvalue(), file_name=f"stevesocial_{me}_qr.png", mime="image/png", use_container_width=True)
+            invite_url = f"https://SteveSocial.streamlit.app/?ref={me}"
+            qr_img = qrcode.make(invite_url)
+            buf = BytesIO()
+            qr_img.save(buf, format="PNG")
+            qc1, qc2 = st.columns([1, 2])
+            qc1.image(buf.getvalue(), width=150)
+            qc2.markdown(f"**Scan to join SteveSocial & follow @{me}!**")
+            qc2.code(invite_url, language=None)
+            qc2.download_button("⬇️ Download QR Code", data=buf.getvalue(), file_name=f"stevesocial_{me}_qr.png", mime="image/png", use_container_width=True)
 
         my_posts = [p for p in all_posts if p["username"] == me]
         me_tab = st.radio("My Space", ["📝 My Posts", "🏪 VIP Store", "👥 Connections", "⚙️ Security & Profile"], horizontal=True, label_visibility="collapsed")
