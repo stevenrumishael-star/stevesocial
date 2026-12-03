@@ -173,14 +173,14 @@ if st.session_state.logged_in_user is None:
                                 "security_answer": hash_secret(clean_ans),
                                 "coins": 100
                             }).execute()
-                     ref_by = st.query_params.get("ref", "").strip().lower()
-                     if ref_by and ref_by != clean_new:
-                         ref_user = supabase.table("users").select("coins").eq("username", ref_by).execute().data
-                         if ref_user:
-                             supabase.table("users").update({"coins": (ref_user[0].get("coins") or 100) + 30}).eq("username", ref_by).execute()
-                             supabase.table("users").update({"coins": 130}).eq("username", clean_new).execute()
-                             send_notification(ref_by, clean_new, f"📲 @{clean_new} joined via your QR Invite! You earned +30 🪙!")
- 
+                            ref_by = st.query_params.get("ref", "").strip().lower()
+                            if ref_by and ref_by != clean_new:
+                                ref_user = supabase.table("users").select("coins").eq("username", ref_by).execute().data
+                                if ref_user:
+                                    supabase.table("users").update({"coins": (ref_user[0].get("coins") or 100) + 30}).eq("username", ref_by).execute()
+                                    supabase.table("users").update({"coins": 130}).eq("username", clean_new).execute()
+                                    send_notification(ref_by, clean_new, f"📲 @{clean_new} joined via your QR Invite! You earned +30 🪙!")
+         
                             st.success("Encrypted account created with 100 SteveCoins! Switch to Login.")
 
         with tab3:
