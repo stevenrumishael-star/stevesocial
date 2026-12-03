@@ -271,7 +271,7 @@ else:
                         supabase.table("follows").insert({"follower": me, "following": author, "status": "accepted"}).execute()
                         send_notification(author, me, f"@{me} started following you!")
                         st.rerun()
-if post.get("repost_of_user"):
+            if post.get("repost_of_user"):
                 st.info(f"🔄 **Reposted from @{post['repost_of_user']}:** {post.get('repost_of_text') or ''}")
 
             media_url = post.get("media_url")
