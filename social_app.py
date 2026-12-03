@@ -435,7 +435,6 @@ def render_post(post, prefix, is_pinned=False):
                         supabase.table("posts").update({"report_count": (post.get("report_count") or 0) + 1}).eq("id", post_id).execute()
                         st.success("Reported to Admin.")
     page = st.session_state.active_page
-
     if page == "Home":
 
 
