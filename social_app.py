@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 from supabase import create_client, ClientOptions
 from datetime import datetime, timezone, timedelta
 import time
@@ -608,7 +609,50 @@ elif page == "Explore":
 
 # --- 3. COMMUNITY HUB (CHANNELS + MARKETPLACE) ---
 elif page == "Hub":
-        hub_tab1, hub_tab2 = st.tabs(["📢 Telegram Channels", "🛍️ Local Marketplace"])
+    hub_tab1, hub_tab2, hub_tab3 = st.tabs(["📢 Telegram Channels", "🛍️ Local Marketplace", "🎙️ Live Rooms"])
+    with hub_tab3:
+        st.subheader("🎙️ Live Group Voice & Video Rooms")
+        with st.expander("➕ Start a Live Room"):
+            with st.form("create_room_form", clear_on_submit=True):
+                r_title = st.text_input("Room Topic", placeholder="e.g., Mwanza Football Talk ⚽ or Gospel Hangout 🎶")
+                r_type = st.radio("Room Mode", ["🎙️ Voice Only", "📹 Video + Voice"], horizontal=True)
+                if st.form_submit_button("Go Live Now 🔴", type="primary", use_container_width=True):
+                    if r_title.strip():
+                        mode_val = "voice" if "Voice Only" in r_type else "video"
+                        code_val = f"SteveSocial_{me}_{random.randint(1000,9999)}"
+                        supabase.table("voice_rooms").insert({
+                            "host": me, "title": r_title.strip(), "room_type": mode_val, "room_code": code_val
+                        }).execute()
+                        st.rerun()
+
+        active_rooms = supabase.table("voice_rooms").select("*").order("id", desc=True).execute().data or []
+        if not active_rooms:
+            st.caption("No live rooms right now — start one above!")
+        for rm in active_rooms:
+            with st.container(border=True):
+                badge = "🎙️ Voice Room" if rm.get("room_type") == "voice" else "📹 Video Room"
+                rc1, rc2 = st.columns([3, 1])
+                rc1.markdown(f"**{rm['title']}** • `{badge}`\n\nHosted by {get_user_badges(rm['host'])}")
+                if rc2.button("🎧 Join", key=f"join_rm_{rm['id']}", type="primary", use_container_width=True):
+                    st.session_state["active_call_room"] = rm["room_code"]
+                    st.session_state["active_call_mode"] = rm.get("room_type", "voice")
+                    st.session_state["active_call_title"] = rm["title"]
+                if rm["host"] == me or me == "steve":
+                    if rc2.button("🛑 End", key=f"end_rm_{rm['id']}", use_container_width=True):
+                        supabase.table("voice_rooms").delete().eq("id", rm["id"]).execute()
+                        if st.session_state.get("active_call_room") == rm["room_code"]:
+                            st.session_state.pop("active_call_room", None)
+                        st.rerun()
+
+        if st.session_state.get("active_call_room"):
+            st.success(f"🔴 Live in: **{st.session_state.get('active_call_title')}**")
+            if st.button("📴 Leave Room", use_container_width=True):
+                st.session_state.pop("active_call_room", None)
+                st.rerun()
+            cam_flag = "true" if st.session_state.get("active_call_mode") == "voice" else "false"
+            jitsi_url = f"https://jit.si{st.session_state['active_call_room']}#userInfo.displayName=%22{me}%22&config.startWithVideoMuted={cam_flag}&config.prejoinPageEnabled=false"
+            components.iframe(jitsi_url, height=480)
+
         with hub_tab1:
             st.subheader("📢 Community Channels")
             with st.expander("➕ Create a New Channel"):
