@@ -757,25 +757,25 @@ elif page == "Create":
                 "Usikose kupiga kura kwenye poll yangu ya leo! 👇⚽ #Football #SteveSocial"
             ])
             st.rerun()
-            if st.button("🤖 SteveAI Caption & Hashtag Helper", use_container_width=True):
-                st.session_state["show_steveai"] = not st.session_state.get("show_steveai", False)
-            if st.session_state.get("show_steveai", False):
+        if st.button("🤖 SteveAI Caption & Hashtag Helper", use_container_width=True):
+            st.session_state["show_steveai"] = not st.session_state.get("show_steveai", False)
+        if st.session_state.get("show_steveai", False):
 
 
-                ai_topic = st.text_input("What is your post about?", placeholder="e.g., Mwanza sunset, Simba vs Yanga, Sunday gospel")
-                ai_lang = st.radio("Language", ["English", "Kiswahili", "Bilingual (EN + SW)"], horizontal=True)
-                if st.button("✨ Generate Smart Caption", use_container_width=True):
-                    if ai_topic.strip():
-                        t = ai_topic.strip()
-                        if ai_lang == "Kiswahili":
-                            idea = f"🔥 {t} — siku njema na baraka tele! Maoni yako ni yapi? 👇 #SteveSocial #Tanzania #Mwanza"
-                        elif ai_lang == "Bilingual (EN + SW)":
-                            idea = f"✨ {t} | Maisha ni safari, furahia kila hatua! 🌍🔥 Drop your thoughts below! #SteveSocial #Mwanza #TZ"
-                        else:
-                            idea = f"🚀 Big energy on {t} today! What do you think about this? Drop a comment below 👇 #SteveSocial #Trending #Tanzania"
-                        st.session_state["ai_caption_idea"] = idea
-                if st.session_state.get("ai_caption_idea"):
-                    st.code(st.session_state["ai_caption_idea"], language=None)
+            ai_topic = st.text_input("What is your post about?", placeholder="e.g., Mwanza sunset, Simba vs Yanga, Sunday gospel")
+            ai_lang = st.radio("Language", ["English", "Kiswahili", "Bilingual (EN + SW)"], horizontal=True)
+            if st.button("✨ Generate Smart Caption", use_container_width=True):
+                if ai_topic.strip():
+                    t = ai_topic.strip()
+                    if ai_lang == "Kiswahili":
+                        idea = f"🔥 {t} — siku njema na baraka tele! Maoni yako ni yapi? 👇 #SteveSocial #Tanzania #Mwanza"
+                    elif ai_lang == "Bilingual (EN + SW)":
+                        idea = f"✨ {t} | Maisha ni safari, furahia kila hatua! 🌍🔥 Drop your thoughts below! #SteveSocial #Mwanza #TZ"
+                    else:
+                        idea = f"🚀 Big energy on {t} today! What do you think about this? Drop a comment below 👇 #SteveSocial #Trending #Tanzania"
+                    st.session_state["ai_caption_idea"] = idea
+            if st.session_state.get("ai_caption_idea"):
+                st.code(st.session_state["ai_caption_idea"], language=None)
 
         with st.form("create_post_form", clear_on_submit=True):
             uploaded_file = st.file_uploader("1. Photo or Video (MP4 under 50MB)", type=["mp4", "mov", "jpg", "jpeg", "png"])
