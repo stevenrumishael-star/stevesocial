@@ -10,7 +10,7 @@ import qrcode
 from io import BytesIO
 
 from collections import Counter
-
+from deep_translator import GoogleTranslator
 st.set_page_config(page_title="SteveSocial 3.0", page_icon="🎵", layout="centered")
 
 # --- MODERN DARK NEON SUPER-APP CSS ---
@@ -366,6 +366,14 @@ def render_post(post, prefix, is_pinned=False):
 
             if post["text"]:
                 st.markdown(format_caption_with_hashtags(post["text"]), unsafe_allow_html=True)
+            if post.get("text"):
+                    tc1, tc2 = st.columns(2)
+                    if tc1.button("🌍 Translate to Swahili", key=f"tr_sw_{prefix}_{post_id}", use_container_width=True):
+                        st.session_state[f"trans_{prefix}_{post_id}"] = GoogleTranslator(source="auto", target="sw").translate(post["text"])
+                    if tc2.button("🌍 Translate to English", key=f"tr_en_{prefix}_{post_id}", use_container_width=True):
+                        st.session_state[f"trans_{prefix}_{post_id}"] = GoogleTranslator(source="auto", target="en").translate(post["text"])
+                    if st.session_state.get(f"trans_{prefix}_{post_id}"):
+                        st.info(f"🌐 **Translation:** {st.session_state[f'trans_{prefix}_{post_id}']}")
 
             if post.get("poll_question") and post.get("poll_opt1") and post.get("poll_opt2"):
                 st.markdown(f"📊 **Poll:** {post['poll_question']}")
@@ -731,6 +739,21 @@ elif page == "Create":
                 "Usikose kupiga kura kwenye poll yangu ya leo! 👇⚽ #Football #SteveSocial"
             ])
             st.rerun()
+            with st.expander("🤖 SteveAI Caption & Hashtag Helper"):
+                ai_topic = st.text_input("What is your post about?", placeholder="e.g., Mwanza sunset, Simba vs Yanga, Sunday gospel")
+                ai_lang = st.radio("Language", ["English", "Kiswahili", "Bilingual (EN + SW)"], horizontal=True)
+                if st.button("✨ Generate Smart Caption", use_container_width=True):
+                    if ai_topic.strip():
+                        t = ai_topic.strip()
+                        if ai_lang == "Kiswahili":
+                            idea = f"🔥 {t} — siku njema na baraka tele! Maoni yako ni yapi? 👇 #SteveSocial #Tanzania #Mwanza"
+                        elif ai_lang == "Bilingual (EN + SW)":
+                            idea = f"✨ {t} | Maisha ni safari, furahia kila hatua! 🌍🔥 Drop your thoughts below! #SteveSocial #Mwanza #TZ"
+                        else:
+                            idea = f"🚀 Big energy on {t} today! What do you think about this? Drop a comment below 👇 #SteveSocial #Trending #Tanzania"
+                        st.session_state["ai_caption_idea"] = idea
+                if st.session_state.get("ai_caption_idea"):
+                    st.code(st.session_state["ai_caption_idea"], language=None)
 
         with st.form("create_post_form", clear_on_submit=True):
             uploaded_file = st.file_uploader("1. Photo or Video (MP4 under 50MB)", type=["mp4", "mov", "jpg", "jpeg", "png"])
