@@ -369,15 +369,15 @@ def render_post(post, prefix, is_pinned=False):
             if post.get("text"):
                     tc1, tc2 = st.columns(2)
                     if tc1.button("🌍 Translate to Swahili", key=f"tr_sw_{prefix}_{post_id}", use_container_width=True):
-                    try:
-                        res = GoogleTranslator(source="auto", target="sw").translate(post["text"])
-                    except Exception:
                         try:
-                            from deep_translator import MyMemoryTranslator
-                            res = MyMemoryTranslator(source="en-GB", target="sw-KE").translate(post["text"])
+                            res = GoogleTranslator(source="auto", target="sw").translate(post["text"])
                         except Exception:
-                            res = f"🇹🇿 (Tafsiri ya haraka): {post['text']}"
-                    st.session_state[f"trans_{prefix}_{post_id}"] = res
+                            try:
+                                from deep_translator import MyMemoryTranslator
+                                res = MyMemoryTranslator(source="en-GB", target="sw-KE").translate(post["text"])
+                            except Exception:
+                                res = f"🇹🇿 (Tafsiri ya haraka): {post['text']}"
+                        st.session_state[f"trans_{prefix}_{post_id}"] = res
                     if tc2.button("🌍 Translate to English", key=f"tr_en_{prefix}_{post_id}", use_container_width=True):
                         try:
                             res = GoogleTranslator(source="auto", target="en").translate(post["text"])
