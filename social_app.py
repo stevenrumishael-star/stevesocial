@@ -446,6 +446,30 @@ def render_post(post, prefix, is_pinned=False):
             with c_com.expander(f"💬 {len(post_comments)} Comments"):
                 for comment in post_comments:
                     st.write(f"• {comment}")
+                    ai_c1, ai_c2, ai_c3 = st.columns(3)
+                if ai_c1.button("🔥 Moto sana!", key=f"qrep1_{prefix}_{post_id}", use_container_width=True):
+                    updated = post_comments + [f"**@{me}**: 🔥 Moto sana hii! Big respect 🙌"]
+                    supabase.table("posts").update({"comments": updated}).eq("id", post_id).execute()
+                    st.rerun()
+                if ai_c2.button("👏 Hongera!", key=f"qrep2_{prefix}_{post_id}", use_container_width=True):
+                    updated = post_comments + [f"**@{me}**: 👏 Hongera sana! Keep shining ✨"]
+                    supabase.table("posts").update({"comments": updated}).eq("id", post_id).execute()
+                    st.rerun()
+                if ai_c3.button("💯 Fact!", key=f"qrep3_{prefix}_{post_id}", use_container_width=True):
+                    updated = post_comments + [f"**@{me}**: 💯 Umeongea ukweli mtupu! 🔥"]
+                    supabase.table("posts").update({"comments": updated}).eq("id", post_id).execute()
+                    st.rerun()
+
+                with st.expander("🎙️ Send a Voice-Note Comment"):
+                    vn_file = st.file_uploader("Upload voice note (MP3/WAV/M4A/OGG)", type=["mp3", "wav", "m4a", "ogg"], key=f"vn_{prefix}_{post_id}")
+                    if vn_file and st.button("📤 Post Voice Comment", key=f"send_vn_{prefix}_{post_id}", type="primary", use_container_width=True):
+                        vn_name = f"vn_{post_id}_{int(time.time())}_{vn_file.name}"
+                        supabase.storage.from_("media").upload(vn_name, vn_file.getvalue(), {"content-type": vn_file.type})
+                        vn_url = supabase.storage.from_("media").get_public_url(vn_name)
+                        updated = post_comments + [f"**@{me}**: 🎙️ [Listen to Voice Note]({vn_url})"]
+                        supabase.table("posts").update({"comments": updated}).eq("id", post_id).execute()
+                        st.rerun()
+
                 with st.form(f"comment_form_{prefix}_{post_id}", clear_on_submit=True):
                     reply = st.text_input("Write a comment...", placeholder="Add a comment...")
                     if st.form_submit_button("Post Comment", use_container_width=True):
@@ -685,9 +709,10 @@ elif page == "Hub":
             if st.button("📴 Leave Room", use_container_width=True):
                 st.session_state.pop("active_call_room", None)
                 st.rerun()
-            cam_flag = "true" if st.session_state.get("active_call_mode") == "voice" else "false"
-            jitsi_url = f"https://jit.si{st.session_state['active_call_room']}#userInfo.displayName=%22{me}%22&config.startWithVideoMuted={cam_flag}&config.prejoinPageEnabled=false"
-            components.iframe(jitsi_url, height=480)
+            cam_flag = "&novideo" if st.session_state.get("active_call_mode") == "voice" else ""
+            vdo_room_url = f"https://vdo.ninja{st.session_state['active_call_room']}&push={me}{cam_flag}&autostart"
+            components.iframe(vdo_room_url, height=480)
+
 
         with hub_tab1:
             st.subheader("📢 Community Channels")
