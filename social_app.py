@@ -446,7 +446,7 @@ def render_post(post, prefix, is_pinned=False):
             with c_com.expander(f"💬 {len(post_comments)} Comments"):
                 for comment in post_comments:
                     st.write(f"• {comment}")
-                    ai_c1, ai_c2, ai_c3 = st.columns(3)
+                ai_c1, ai_c2, ai_c3 = st.columns(3)
                 if ai_c1.button("🔥 Moto sana!", key=f"qrep1_{prefix}_{post_id}", use_container_width=True):
                     updated = post_comments + [f"**@{me}**: 🔥 Moto sana hii! Big respect 🙌"]
                     supabase.table("posts").update({"comments": updated}).eq("id", post_id).execute()
@@ -459,7 +459,7 @@ def render_post(post, prefix, is_pinned=False):
                     updated = post_comments + [f"**@{me}**: 💯 Umeongea ukweli mtupu! 🔥"]
                     supabase.table("posts").update({"comments": updated}).eq("id", post_id).execute()
                     st.rerun()
-
+    
                 with st.expander("🎙️ Send a Voice-Note Comment"):
                     vn_file = st.file_uploader("Upload voice note (MP3/WAV/M4A/OGG)", type=["mp3", "wav", "m4a", "ogg"], key=f"vn_{prefix}_{post_id}")
                     if vn_file and st.button("📤 Post Voice Comment", key=f"send_vn_{prefix}_{post_id}", type="primary", use_container_width=True):
