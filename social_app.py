@@ -353,6 +353,14 @@ def render_post(post, prefix, is_pinned=False):
 
             if post.get("repost_of_user"):
                 st.info(f"🔄 **Reposted from @{post['repost_of_user']}:** {post.get('repost_of_text') or ''}")
+            if post.get("is_pinned"):
+                st.caption("📌 **PINNED POST**")
+            if author == me or me == "steve":
+                pin_lbl = "📌 Unpin" if post.get("is_pinned") else "📌 Pin Post"
+                if st.button(pin_lbl, key=f"pin_{prefix}_{post_id}"):
+                    new_pin = not bool(post.get("is_pinned"))
+                    supabase.table("posts").update({"is_pinned": new_pin}).eq("id", post_id).execute()
+                    st.rerun()
 
             media_url = post.get("media_url")
             if media_url:
@@ -927,7 +935,19 @@ elif page == "Me":
             p_col1.markdown("# 👤")
         p_col2.markdown(f"## {get_user_badges(me)}")
         p_col2.write(my_info.get("bio") or "Hey there! I am on SteveSocial 🎵")
-
+        theme_choice = st.selectbox("🎨 Profile Banner Theme", ["🔥 TikTok Neon", "🌊 Lake Victoria Blue", "👑 Gold VIP", "🌿 Emerald Mwanza"])
+    banners = {
+        "🔥 TikTok Neon": "linear-gradient(135deg, #FE2C55, #25F4EE)",
+        "🌊 Lake Victoria Blue": "linear-gradient(135deg, #0052D4, #4364F7, #6FB1FC)",
+        "👑 Gold VIP": "linear-gradient(135deg, #BF953F, #FCF6BA, #B38728)",
+        "🌿 Emerald Mwanza": "linear-gradient(135deg, #11998E, #38EF7D)"
+    }
+    st.markdown(
+        f"<div style='background:{banners[theme_choice]}; padding:18px; border-radius:14px; text-align:center; margin-bottom:12px;'>"
+        f"<h3 style='margin:0; color:#000000;'>@{me} • {theme_choice}</h3></div>",
+        unsafe_allow_html=True
+    )
+ 
         today_str = datetime.now().strftime("%Y-%m-%d")
         streak_val = my_info.get("streak_days") or 1
         w1, w2, w3 = st.columns([2, 2, 2])
