@@ -37,6 +37,16 @@ st.markdown("""
         border: 1px solid #444444 !important;
         border-radius: 10px !important;
     }
+    div[data-baseweb="popover"] ul,
+    div[data-baseweb="menu"],
+    li[role="option"] {
+        background-color: #161922 !important;
+        color: #ffffff !important;
+    }
+    li[role="option"]:hover {
+        background-color: #2b193d !important;
+    }
+
     details summary, div[data-testid="stExpander"] summary {
         background-color: #1A1A1A !important;
         color: #FFFFFF !important;
