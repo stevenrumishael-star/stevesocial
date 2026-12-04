@@ -758,6 +758,26 @@ elif page == "Inbox":
             other_users = [u for u in all_usernames if u != me and u not in my_blocked]
             if other_users:
                 chat_partner = st.selectbox("Chat with:", other_users, format_func=lambda x: f"@{x}")
+                if chat_partner:
+                pair_room = "SteveSocial_DM_" + "_".join(sorted([me, chat_partner]))
+                cc1, cc2 = st.columns(2)
+                if cc1.button(f"📞 Voice Call @{chat_partner}", use_container_width=True):
+                    st.session_state["dm_call_room"] = pair_room
+                    st.session_state["dm_call_mode"] = "voice"
+                    send_notification(chat_partner, me, f"📞 @{me} is calling you! Open Inbox -> select @{me} to join.")
+                if cc2.button(f"📹 Video Call @{chat_partner}", type="primary", use_container_width=True):
+                    st.session_state["dm_call_room"] = pair_room
+                    st.session_state["dm_call_mode"] = "video"
+                    send_notification(chat_partner, me, f"📹 @{me} started a Video Call! Open Inbox -> select @{me} to join.")
+
+                if st.session_state.get("dm_call_room") == pair_room:
+                    if st.button("📴 End Call", use_container_width=True):
+                        st.session_state.pop("dm_call_room", None)
+                        st.rerun()
+                    dm_cam = "true" if st.session_state.get("dm_call_mode") == "voice" else "false"
+                    dm_url = f"https://jit.si{pair_room}#userInfo.displayName=%22{me}%22&config.startWithVideoMuted={dm_cam}&config.prejoinPageEnabled=false"
+                    components.iframe(dm_url, height=420)
+
                 supabase.table("messages").update({"is_read": True}).eq("sender", chat_partner).eq("receiver", me).eq("is_read", False).execute()
                 msgs_res = supabase.table("messages").select("*").or_(f"and(sender.eq.{me},receiver.eq.{chat_partner}),and(sender.eq.{chat_partner},receiver.eq.{me})").order("id", desc=False).execute().data
                 with st.container(border=True):
@@ -815,6 +835,22 @@ elif page == "Me":
             qc2.markdown(f"**Scan to join SteveSocial & follow @{me}!**")
             qc2.code(invite_url, language=None)
             qc2.download_button("⬇️ Download QR Code", data=buf.getvalue(), file_name=f"stevesocial_{me}_qr.png", mime="image/png", use_container_width=True)
+        with st.expander("📊 Creator Analytics & Engagement"):
+        my_p = [p for p in all_posts if p["username"] == me]
+        tot_likes = sum((p.get("likes") or 0) + (p.get("fire_count") or 0) + (p.get("haha_count") or 0) + (p.get("clap_count") or 0) for p in my_p)
+        tot_comments = sum(len(p.get("comments") or []) for p in my_p)
+        tot_tips = sum((p.get("tips_received") or 0) for p in my_p)
+        tot_votes = sum((p.get("poll_votes1") or 0) + (p.get("poll_votes2") or 0) for p in my_p)
+
+        a1, a2, a3, a4 = st.columns(4)
+        a1.metric("Posts", len(my_p))
+        a2.metric("Reactions", tot_likes)
+        a3.metric("Comments", tot_comments)
+        a4.metric("Tips 🪙", tot_tips)
+
+        if my_p:
+            best_p = max(my_p, key=lambda x: (x.get("likes") or 0) + (x.get("fire_count") or 0) + len(x.get("comments") or []))
+            st.caption(f"🏆 **Top Post:** {best_p.get('text', '')[:60]}... • 🗳️ Total Poll Votes: **{tot_votes}**")
 
         my_posts = [p for p in all_posts if p["username"] == me]
         me_tab = st.radio("My Space", ["📝 My Posts", "🏪 VIP Store", "👥 Connections", "⚙️ Security & Profile"], horizontal=True, label_visibility="collapsed")
