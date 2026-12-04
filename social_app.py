@@ -753,8 +753,41 @@ elif page == "Create":
 
 # --- 5. INBOX ---
 elif page == "Inbox":
-        inbox_mode = st.radio("Inbox", [f"💬 Direct Messages ({unread_msgs})", f"🔔 Alerts ({unread_notifs})"], horizontal=True, label_visibility="collapsed")
-        if "Direct Messages" in inbox_mode:
+        inbox_mode = st.radio("Inbox", [f"💬 Direct Messages ({unread_msgs})", f"🔔 Alerts ({unread_alerts})", "👥 Group Chats"], horizontal=True)
+        if inbox_mode == "👥 Group Chats":
+            st.subheader("👥 Community Group Chats")
+            preset_groups = ["🇹🇿 Mwanza Squad", "⚽ Football Predictions", "🎶 Gospel Lounge", "💻 Tech & Creators"]
+            custom_grp = st.text_input("Or type a new Group Name to create/join:", placeholder="e.g., Simba vs Yanga Fans")
+            active_grp = custom_grp.strip() if custom_grp.strip() else st.selectbox("Choose Active Group:", preset_groups)
+    
+            grp_msgs = supabase.table("group_messages").select("*").eq("room_name", active_grp).order("id", desc=False).limit(40).execute().data or []
+            with st.container(border=True, height=340):
+                if not grp_msgs:
+                    st.caption(f"No messages in **{active_grp}** yet — start the conversation!")
+                for gm in grp_msgs:
+                    is_mine = gm["sender"] == me
+                    align = "right" if is_mine else "left"
+                    bg = "#2b193d" if is_mine else "#1e222d"
+                    label = "You" if is_mine else f"@{gm['sender']}"
+                    st.markdown(
+                        f"<div style='text-align:{align}; background:{bg}; padding:8px 12px; border-radius:12px; margin-bottom:6px;'>"
+                        f"<small><b>{label}</b> ({gm['time_str']})</small><br>{gm['message']}</div>",
+                        unsafe_allow_html=True
+                    )
+    
+            with st.form("group_chat_form", clear_on_submit=True):
+                g_text = st.text_input("Message the group...", placeholder=f"Write to {active_grp}...")
+                if st.form_submit_button("Send to Group 🚀", type="primary", use_container_width=True):
+                    if g_text.strip():
+                        supabase.table("group_messages").insert({
+                            "room_name": active_grp,
+                            "sender": me,
+                            "message": g_text.strip(),
+                            "time_str": datetime.now().strftime("%I:%M %p")
+                        }).execute()
+                    st.rerun()
+ 
+        elif "Direct Messages" in inbox_mode:
             other_users = [u for u in all_usernames if u != me and u not in my_blocked]
             if other_users:
                 chat_partner = st.selectbox("Chat with:", other_users, format_func=lambda x: f"@{x}")
