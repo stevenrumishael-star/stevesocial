@@ -858,9 +858,10 @@ elif page == "Inbox":
                         if st.button("📴 End Call", use_container_width=True):
                             st.session_state.pop("dm_call_room", None)
                             st.rerun()
-                        dm_cam = "true" if st.session_state.get("dm_call_mode") == "voice" else "false"
-                        dm_url = f"https://jit.si{pair_room}#userInfo.displayName=%22{me}%22&config.startWithVideoMuted={dm_cam}&config.prejoinPageEnabled=false"
-                        components.iframe(dm_url, height=420)
+                    cam_param = "&novideo" if st.session_state.get("dm_call_mode") == "voice" else ""
+                    dm_url = f"https://vdo.ninja/?room={pair_room}&push={me}{cam_param}&autostart"
+                    components.iframe(dm_url, height=450)
+
 
                 supabase.table("messages").update({"is_read": True}).eq("sender", chat_partner).eq("receiver", me).eq("is_read", False).execute()
                 msgs_res = supabase.table("messages").select("*").or_(f"and(sender.eq.{me},receiver.eq.{chat_partner}),and(sender.eq.{chat_partner},receiver.eq.{me})").order("id", desc=False).execute().data
