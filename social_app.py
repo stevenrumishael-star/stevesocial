@@ -759,24 +759,24 @@ elif page == "Inbox":
             if other_users:
                 chat_partner = st.selectbox("Chat with:", other_users, format_func=lambda x: f"@{x}")
                 if chat_partner:
-                pair_room = "SteveSocial_DM_" + "_".join(sorted([me, chat_partner]))
-                cc1, cc2 = st.columns(2)
-                if cc1.button(f"📞 Voice Call @{chat_partner}", use_container_width=True):
-                    st.session_state["dm_call_room"] = pair_room
-                    st.session_state["dm_call_mode"] = "voice"
-                    send_notification(chat_partner, me, f"📞 @{me} is calling you! Open Inbox -> select @{me} to join.")
-                if cc2.button(f"📹 Video Call @{chat_partner}", type="primary", use_container_width=True):
-                    st.session_state["dm_call_room"] = pair_room
-                    st.session_state["dm_call_mode"] = "video"
-                    send_notification(chat_partner, me, f"📹 @{me} started a Video Call! Open Inbox -> select @{me} to join.")
-
-                if st.session_state.get("dm_call_room") == pair_room:
-                    if st.button("📴 End Call", use_container_width=True):
-                        st.session_state.pop("dm_call_room", None)
-                        st.rerun()
-                    dm_cam = "true" if st.session_state.get("dm_call_mode") == "voice" else "false"
-                    dm_url = f"https://jit.si{pair_room}#userInfo.displayName=%22{me}%22&config.startWithVideoMuted={dm_cam}&config.prejoinPageEnabled=false"
-                    components.iframe(dm_url, height=420)
+                    pair_room = "SteveSocial_DM_" + "_".join(sorted([me, chat_partner]))
+                    cc1, cc2 = st.columns(2)
+                    if cc1.button(f"📞 Voice Call @{chat_partner}", use_container_width=True):
+                        st.session_state["dm_call_room"] = pair_room
+                        st.session_state["dm_call_mode"] = "voice"
+                        send_notification(chat_partner, me, f"📞 @{me} is calling you! Open Inbox -> select @{me} to join.")
+                    if cc2.button(f"📹 Video Call @{chat_partner}", type="primary", use_container_width=True):
+                        st.session_state["dm_call_room"] = pair_room
+                        st.session_state["dm_call_mode"] = "video"
+                        send_notification(chat_partner, me, f"📹 @{me} started a Video Call! Open Inbox -> select @{me} to join.")
+    
+                    if st.session_state.get("dm_call_room") == pair_room:
+                        if st.button("📴 End Call", use_container_width=True):
+                            st.session_state.pop("dm_call_room", None)
+                            st.rerun()
+                        dm_cam = "true" if st.session_state.get("dm_call_mode") == "voice" else "false"
+                        dm_url = f"https://meet.jit.si{pair_room}#userInfo.displayName=%22{me}%22&config.startWithVideoMuted={dm_cam}&config.prejoinPageEnabled=false"
+                        components.iframe(dm_url, height=420)
 
                 supabase.table("messages").update({"is_read": True}).eq("sender", chat_partner).eq("receiver", me).eq("is_read", False).execute()
                 msgs_res = supabase.table("messages").select("*").or_(f"and(sender.eq.{me},receiver.eq.{chat_partner}),and(sender.eq.{chat_partner},receiver.eq.{me})").order("id", desc=False).execute().data
