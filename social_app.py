@@ -757,7 +757,7 @@ elif page == "Create":
                 "Usikose kupiga kura kwenye poll yangu ya leo! 👇⚽ #Football #SteveSocial"
             ])
             st.rerun()
-            with st.expander("🤖 SteveAI Caption & Hashtag Helper"):
+            if st.toggle("🤖 Open SteveAI Caption & Hashtag Helper"):
                 ai_topic = st.text_input("What is your post about?", placeholder="e.g., Mwanza sunset, Simba vs Yanga, Sunday gospel")
                 ai_lang = st.radio("Language", ["English", "Kiswahili", "Bilingual (EN + SW)"], horizontal=True)
                 if st.button("✨ Generate Smart Caption", use_container_width=True):
