@@ -935,18 +935,18 @@ elif page == "Me":
             p_col1.markdown("# 👤")
         p_col2.markdown(f"## {get_user_badges(me)}")
         p_col2.write(my_info.get("bio") or "Hey there! I am on SteveSocial 🎵")
-    theme_choice = st.selectbox("🎨 Profile Banner Theme", ["🔥 TikTok Neon", "🌊 Lake Victoria Blue", "👑 Gold VIP", "🌿 Emerald Mwanza"])
-    banners = {
-        "🔥 TikTok Neon": "linear-gradient(135deg, #FE2C55, #25F4EE)",
-        "🌊 Lake Victoria Blue": "linear-gradient(135deg, #0052D4, #4364F7, #6FB1FC)",
-        "👑 Gold VIP": "linear-gradient(135deg, #BF953F, #FCF6BA, #B38728)",
-        "🌿 Emerald Mwanza": "linear-gradient(135deg, #11998E, #38EF7D)"
-    }
-    st.markdown(
-        f"<div style='background:{banners[theme_choice]}; padding:18px; border-radius:14px; text-align:center; margin-bottom:12px;'>"
-        f"<h3 style='margin:0; color:#000000;'>@{me} • {theme_choice}</h3></div>",
-        unsafe_allow_html=True
-    )
+        theme_choice = st.selectbox("🎨 Profile Banner Theme", ["🔥 TikTok Neon", "🌊 Lake Victoria Blue", "👑 Gold VIP", "🌿 Emerald Mwanza"])
+        banners = {
+            "🔥 TikTok Neon": "linear-gradient(135deg, #FE2C55, #25F4EE)",
+            "🌊 Lake Victoria Blue": "linear-gradient(135deg, #0052D4, #4364F7, #6FB1FC)",
+            "👑 Gold VIP": "linear-gradient(135deg, #BF953F, #FCF6BA, #B38728)",
+            "🌿 Emerald Mwanza": "linear-gradient(135deg, #11998E, #38EF7D)"
+        }
+        st.markdown(
+            f"<div style='background:{banners[theme_choice]}; padding:18px; border-radius:14px; text-align:center; margin-bottom:12px;'>"
+            f"<h3 style='margin:0; color:#000000;'>@{me} • {theme_choice}</h3></div>",
+            unsafe_allow_html=True
+        )
 
 
  
