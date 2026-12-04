@@ -836,21 +836,21 @@ elif page == "Me":
             qc2.code(invite_url, language=None)
             qc2.download_button("⬇️ Download QR Code", data=buf.getvalue(), file_name=f"stevesocial_{me}_qr.png", mime="image/png", use_container_width=True)
         with st.expander("📊 Creator Analytics & Engagement"):
-        my_p = [p for p in all_posts if p["username"] == me]
-        tot_likes = sum((p.get("likes") or 0) + (p.get("fire_count") or 0) + (p.get("haha_count") or 0) + (p.get("clap_count") or 0) for p in my_p)
-        tot_comments = sum(len(p.get("comments") or []) for p in my_p)
-        tot_tips = sum((p.get("tips_received") or 0) for p in my_p)
-        tot_votes = sum((p.get("poll_votes1") or 0) + (p.get("poll_votes2") or 0) for p in my_p)
-
-        a1, a2, a3, a4 = st.columns(4)
-        a1.metric("Posts", len(my_p))
-        a2.metric("Reactions", tot_likes)
-        a3.metric("Comments", tot_comments)
-        a4.metric("Tips 🪙", tot_tips)
-
-        if my_p:
-            best_p = max(my_p, key=lambda x: (x.get("likes") or 0) + (x.get("fire_count") or 0) + len(x.get("comments") or []))
-            st.caption(f"🏆 **Top Post:** {best_p.get('text', '')[:60]}... • 🗳️ Total Poll Votes: **{tot_votes}**")
+            my_p = [p for p in all_posts if p["username"] == me]
+            tot_likes = sum((p.get("likes") or 0) + (p.get("fire_count") or 0) + (p.get("haha_count") or 0) + (p.get("clap_count") or 0) for p in my_p)
+            tot_comments = sum(len(p.get("comments") or []) for p in my_p)
+            tot_tips = sum((p.get("tips_received") or 0) for p in my_p)
+            tot_votes = sum((p.get("poll_votes1") or 0) + (p.get("poll_votes2") or 0) for p in my_p)
+    
+            a1, a2, a3, a4 = st.columns(4)
+            a1.metric("Posts", len(my_p))
+            a2.metric("Reactions", tot_likes)
+            a3.metric("Comments", tot_comments)
+            a4.metric("Tips 🪙", tot_tips)
+    
+            if my_p:
+                best_p = max(my_p, key=lambda x: (x.get("likes") or 0) + (x.get("fire_count") or 0) + len(x.get("comments") or []))
+                st.caption(f"🏆 **Top Post:** {best_p.get('text', '')[:60]}... • 🗳️ Total Poll Votes: **{tot_votes}**")
 
         my_posts = [p for p in all_posts if p["username"] == me]
         me_tab = st.radio("My Space", ["📝 My Posts", "🏪 VIP Store", "👥 Connections", "⚙️ Security & Profile"], horizontal=True, label_visibility="collapsed")
