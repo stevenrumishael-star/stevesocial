@@ -753,7 +753,7 @@ elif page == "Create":
 
 # --- 5. INBOX ---
 elif page == "Inbox":
-        inbox_mode = st.radio("Inbox", [f"💬 Direct Messages ({unread_msgs})", f"🔔 Alerts ({unread_alerts})", "👥 Group Chats"], horizontal=True)
+        inbox_mode = st.radio("Inbox", [f"💬 Direct Messages ({unread_msgs})", f"🔔 Alerts ({unread_notifs})", "👥 Group Chats"], horizontal=True)
         if inbox_mode == "👥 Group Chats":
             st.subheader("👥 Community Group Chats")
             preset_groups = ["🇹🇿 Mwanza Squad", "⚽ Football Predictions", "🎶 Gospel Lounge", "💻 Tech & Creators"]
