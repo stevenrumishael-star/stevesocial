@@ -758,8 +758,9 @@ elif page == "Create":
             ])
             st.rerun()
             if st.button("🤖 SteveAI Caption & Hashtag Helper", use_container_width=True):
-            st.session_state["show_steveai"] = not st.session_state.get("show_steveai", False)
+                st.session_state["show_steveai"] = not st.session_state.get("show_steveai", False)
             if st.session_state.get("show_steveai", False):
+
 
                 ai_topic = st.text_input("What is your post about?", placeholder="e.g., Mwanza sunset, Simba vs Yanga, Sunday gospel")
                 ai_lang = st.radio("Language", ["English", "Kiswahili", "Bilingual (EN + SW)"], horizontal=True)
