@@ -935,7 +935,7 @@ elif page == "Me":
             p_col1.markdown("# 👤")
         p_col2.markdown(f"## {get_user_badges(me)}")
         p_col2.write(my_info.get("bio") or "Hey there! I am on SteveSocial 🎵")
-        theme_choice = st.selectbox("🎨 Profile Banner Theme", ["🔥 TikTok Neon", "🌊 Lake Victoria Blue", "👑 Gold VIP", "🌿 Emerald Mwanza"])
+    theme_choice = st.selectbox("🎨 Profile Banner Theme", ["🔥 TikTok Neon", "🌊 Lake Victoria Blue", "👑 Gold VIP", "🌿 Emerald Mwanza"])
     banners = {
         "🔥 TikTok Neon": "linear-gradient(135deg, #FE2C55, #25F4EE)",
         "🌊 Lake Victoria Blue": "linear-gradient(135deg, #0052D4, #4364F7, #6FB1FC)",
@@ -947,6 +947,8 @@ elif page == "Me":
         f"<h3 style='margin:0; color:#000000;'>@{me} • {theme_choice}</h3></div>",
         unsafe_allow_html=True
     )
+
+
  
         today_str = datetime.now().strftime("%Y-%m-%d")
         streak_val = my_info.get("streak_days") or 1
