@@ -362,12 +362,19 @@ def render_post(post, prefix, is_pinned=False):
                     supabase.table("posts").update({"is_pinned": new_pin}).eq("id", post_id).execute()
                     st.rerun()
             view_key = f"viewed_{post_id}"
-            cur_views = post.get("views") or 1
+            viewers_list = list(post.get("viewers") or [])
+            cur_views = max(post.get("views") or 1, len(viewers_list))
             if view_key not in st.session_state:
                 st.session_state[view_key] = True
                 cur_views += 1
-                supabase.table("posts").update({"views": cur_views}).eq("id", post_id).execute()
+                if me not in viewers_list:
+                    viewers_list.append(me)
+                supabase.table("posts").update({"views": cur_views, "viewers": viewers_list}).eq("id", post_id).execute()
             st.caption(f"👁️ {cur_views} views")
+            if (author == me or me == "steve") and viewers_list:
+                with st.expander(f"👀 Viewed by ({len(viewers_list)})"):
+                    st.write(", ".join([f"@{u}" for u in viewers_list]))
+
 
             media_url = post.get("media_url")
             if media_url:
