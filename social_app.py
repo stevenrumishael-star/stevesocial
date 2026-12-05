@@ -757,20 +757,21 @@ elif page == "Hub":
                 st.session_state.pop("active_call_room", None)
                 st.rerun()
             cam_flag = "&novideo" if st.session_state.get("active_call_mode") == "voice" else ""
-            vdo_room_url = f"https://vdo.ninja{st.session_state['active_call_room']}&push={me}{cam_flag}&autostart"
+            vdo_room_url = f"https://vdo.ninja/?room={st.session_state['active_call_room']}&push={me}{cam_flag}&autostart"
             components.iframe(vdo_room_url, height=480)
             st.markdown("#### 🎁 Send Live Room Gift")
-                g1, g2, g3 = st.columns(3)
-                for col, label, cost in [(g1, "🌹 Rose (5 🪙)", 5), (g2, "🔥 Fire (15 🪙)", 15), (g3, "👑 Crown (50 🪙)", 50)]:
-                    if col.button(label, key=f"gift_{cost}_{st.session_state['active_call_room']}", use_container_width=True):
-                        cur_coins = my_info.get("coins") or 0
-                        if cur_coins >= cost:
-                            supabase.table("users").update({"coins": cur_coins - cost}).eq("username", me).execute()
-                            st.toast(f"🎉 @{me} sent a {label} to the Live Room!")
-                            st.balloons()
-                        else:
-                            st.warning(f"Not enough SteveCoins! You have {cur_coins} 🪙.")
- 
+            g1, g2, g3 = st.columns(3)
+            for col, label, cost in [(g1, "🌹 Rose (5 🪙)", 5), (g2, "🔥 Fire (15 🪙)", 15), (g3, "👑 Crown (50 🪙)", 50)]:
+                if col.button(label, key=f"gift_{cost}_{st.session_state['active_call_room']}", use_container_width=True):
+                    cur_coins = my_info.get("coins") or 0
+                    if cur_coins >= cost:
+                        supabase.table("users").update({"coins": cur_coins - cost}).eq("username", me).execute()
+                        st.toast(f"🎉 @{me} sent a {label} to the Live Room!")
+                        st.balloons()
+                    else:
+                        st.warning(f"Not enough SteveCoins! You have {cur_coins} 🪙.")
+
+
 
         with hub_tab1:
             st.subheader("📢 Community Channels")
