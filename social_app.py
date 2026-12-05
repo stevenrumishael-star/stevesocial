@@ -361,6 +361,13 @@ def render_post(post, prefix, is_pinned=False):
                     new_pin = not bool(post.get("is_pinned"))
                     supabase.table("posts").update({"is_pinned": new_pin}).eq("id", post_id).execute()
                     st.rerun()
+            view_key = f"viewed_{post_id}"
+            cur_views = post.get("views") or 1
+            if view_key not in st.session_state:
+                st.session_state[view_key] = True
+                cur_views += 1
+                supabase.table("posts").update({"views": cur_views}).eq("id", post_id).execute()
+            st.caption(f"👁️ {cur_views} views")
 
             media_url = post.get("media_url")
             if media_url:
@@ -902,14 +909,28 @@ elif page == "Inbox":
 
                 supabase.table("messages").update({"is_read": True}).eq("sender", chat_partner).eq("receiver", me).eq("is_read", False).execute()
                 msgs_res = supabase.table("messages").select("*").or_(f"and(sender.eq.{me},receiver.eq.{chat_partner}),and(sender.eq.{chat_partner},receiver.eq.{me})").order("id", desc=False).execute().data
-                with st.container(border=True):
-                    for m in msgs_res:
-                        align = "right" if m["sender"] == me else "left"
-                        bg = "#262626" if m["sender"] == me else "#1A1A2E"
-                        who = "You" if m["sender"] == me else f"@{m['sender']}"
-                        st.markdown(f"<div style='text-align:{align}; background:{bg}; padding:10px; border-radius:12px; margin:6px 0;'><b>{who}</b> <small>({m['time']})</small><br>{m['text']}</div>", unsafe_allow_html=True)
-                        if m.get("audio_url"):
-                            st.audio(m["audio_url"])
+            disp_24h = st.toggle("⏳ Disappearing Messages (Hide DMs older than 24h)", key=f"disp_{pair_room}")
+            with st.container(border=True):
+                for m in msgs_res:
+                    if disp_24h and m.get("created_at"):
+                        try:
+                            msg_dt = datetime.fromisoformat(str(m["created_at"]).replace("Z", "+00:00"))
+                            if (datetime.now(msg_dt.tzinfo) - msg_dt).total_seconds() > 86400:
+                                continue
+                        except Exception:
+                            pass
+                    align = "right" if m["sender"] == me else "left"
+                    bg = "#262626" if m["sender"] == me else "#1A1A2E"
+                    who = "You" if m["sender"] == me else f"@{m['sender']}"
+                    tick = (" <span style='color:#38BDF8;'>✓✓ Seen</span>" if m.get("is_read") else " <span style='color:#9CA3AF;'>✓ Sent</span>") if m["sender"] == me else ""
+                    st.markdown(
+                        f"<div style='text-align:{align}; background:{bg}; padding:8px 12px; border-radius:12px; margin-bottom:6px;'>"
+                        f"<small><b>{who}</b>{tick}</small><br>{m.get('message', '')}</div>",
+                        unsafe_allow_html=True
+                    )
+                    if m.get("audio_url"):
+                        st.audio(m["audio_url"])
+
                 with st.form("dm_form", clear_on_submit=True):
                     dm_text = st.text_input("Message", placeholder=f"Message @{chat_partner}...")
                     dm_audio = st.file_uploader("🎙️ Voice Note", type=["mp3", "wav", "m4a", "ogg"])
