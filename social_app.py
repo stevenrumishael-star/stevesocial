@@ -597,7 +597,7 @@ if page == "Home" and st.session_state.logged_in_user is not None:
 
         feed_choice = st.radio("Feed Filter", ["🔥 For You", "👥 Following", "🏆 Top Ranked"], horizontal=True, label_visibility="collapsed")
         if feed_choice == "🔥 For You":
-            for post in all_posts:
+            for post in sorted(all_posts, key=lambda x: (1 if x.get("is_pinned") else 0, x.get("id") or 0), reverse=True):
                 render_post(post, "foryou")
         elif feed_choice == "👥 Following":
             followed_posts = [p for p in all_posts if p["username"] in my_following_list]
@@ -988,12 +988,19 @@ elif page == "Me":
                 best_p = max(my_p, key=lambda x: (x.get("likes") or 0) + (x.get("fire_count") or 0) + len(x.get("comments") or []))
                 st.caption(f"🏆 **Top Post:** {best_p.get('text', '')[:60]}... • 🗳️ Total Poll Votes: **{tot_votes}**")
 
-        my_posts = [p for p in all_posts if p["username"] == me]
-        me_tab = st.radio("My Space", ["📝 My Posts", "🏪 VIP Store", "👥 Connections", "⚙️ Security & Profile"], horizontal=True, label_visibility="collapsed")
+        my_posts = sorted([p for p in all_posts if p["username"] == me], key=lambda x: (1 if x.get("is_pinned") else 0, x.get("id") or 0), reverse=True) 
+        me_tab = st.radio("My Space", ["📸 My Posts", "🔖 Saved Posts", "🏪 VIP Store", "👥 Connections", "⚙️ Settings"], horizontal=True)
 
         if me_tab == "📝 My Posts":
             for post in my_posts:
-                render_post(post, "myposts")
+                 render_post(post, "myposts")
+        elif me_tab == "🔖 Saved Posts":
+                saved_ids = my_info.get("saved_posts") or []
+                saved_list = [p for p in all_posts if p["id"] in saved_ids]
+                if not saved_list:
+                    st.info("🔖 Tap **Save** on any post in your feed to bookmark it here!")
+                for post in saved_list:
+                    render_post(post, "saved")
 
         elif me_tab == "🏪 VIP Store":
             st.subheader("🏪 Spend Your SteveCoins")
