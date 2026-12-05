@@ -354,11 +354,11 @@ def render_post(post, prefix, is_pinned=False):
             if post.get("repost_of_user"):
                 st.info(f"🔄 **Reposted from @{post['repost_of_user']}:** {post.get('repost_of_text') or ''}")
                 if post.get("audience") == "Close Friends":
-                author_row = next((u for u in all_users if u["username"] == author), {})
-                is_mutual = (author in (my_info.get("following") or [])) and (me in (author_row.get("following") or []))
-                if author != me and me != "steve" and not is_mutual:
-                    return
-                st.caption("💚 **CLOSE FRIENDS ONLY**")
+                    author_row = next((u for u in all_users if u["username"] == author), {})
+                    is_mutual = (author in (my_info.get("following") or [])) and (me in (author_row.get("following") or []))
+                    if author != me and me != "steve" and not is_mutual:
+                        return
+                    st.caption("💚 **CLOSE FRIENDS ONLY**")
 
             if post.get("is_pinned"):
                 st.caption("📌 **PINNED POST**")
