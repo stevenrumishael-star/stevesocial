@@ -519,6 +519,23 @@ def render_post(post, prefix, is_pinned=False):
                     }).execute()
                     send_notification(author, me, f"@{me} reposted 🔄 your post!")
                     st.rerun()
+                 with st.expander("🎬 Stitch / Quote Reply"):
+                    stitch_txt = st.text_input("Add your reaction / stitch reply", key=f"st_txt_{prefix}_{post_id}", placeholder="React or reply with your own take...")
+                    if st.button("🚀 Post Stitch", key=f"st_btn_{prefix}_{post_id}", type="primary", use_container_width=True):
+                        if stitch_txt.strip():
+                            supabase.table("posts").insert({
+                                "username": me,
+                                "time": datetime.now().strftime("%I:%M %p"),
+                                "text": f"🎬 Stitch @{author}: {stitch_txt.strip()}",
+                                "likes": 0, "fire_count": 0, "haha_count": 0, "clap_count": 0,
+                                "comments": [],
+                                "media_url": post.get("media_url"),
+                                "media_type": post.get("media_type"),
+                                "repost_of_user": author,
+                                "repost_of_text": post.get("text", "")
+                            }).execute()
+                            send_notification(author, me, f"@{me} stitched your post! 🎬")
+                            st.rerun()
 
                 if c_tip.button("🎁10", key=f"tip_{prefix}_{post_id}", help="Tip 10 SteveCoins", use_container_width=True):
                     if my_coins >= 10:
@@ -741,7 +758,18 @@ elif page == "Hub":
             cam_flag = "&novideo" if st.session_state.get("active_call_mode") == "voice" else ""
             vdo_room_url = f"https://vdo.ninja{st.session_state['active_call_room']}&push={me}{cam_flag}&autostart"
             components.iframe(vdo_room_url, height=480)
-
+            st.markdown("#### 🎁 Send Live Room Gift")
+                g1, g2, g3 = st.columns(3)
+                for col, label, cost in [(g1, "🌹 Rose (5 🪙)", 5), (g2, "🔥 Fire (15 🪙)", 15), (g3, "👑 Crown (50 🪙)", 50)]:
+                    if col.button(label, key=f"gift_{cost}_{st.session_state['active_call_room']}", use_container_width=True):
+                        cur_coins = my_info.get("coins") or 0
+                        if cur_coins >= cost:
+                            supabase.table("users").update({"coins": cur_coins - cost}).eq("username", me).execute()
+                            st.toast(f"🎉 @{me} sent a {label} to the Live Room!")
+                            st.balloons()
+                        else:
+                            st.warning(f"Not enough SteveCoins! You have {cur_coins} 🪙.")
+ 
 
         with hub_tab1:
             st.subheader("📢 Community Channels")
