@@ -973,6 +973,7 @@ elif page == "Inbox":
                 supabase.table("messages").update({"is_read": True}).eq("sender", chat_partner).eq("receiver", me).eq("is_read", False).execute()
                 msgs_res = supabase.table("messages").select("*").or_(f"and(sender.eq.{me},receiver.eq.{chat_partner}),and(sender.eq.{chat_partner},receiver.eq.{me})").order("id", desc=False).execute().data
             disp_24h = st.toggle("⏳ Disappearing Messages (Hide DMs older than 24h)", key=f"disp_{pair_room}")
+            secret_1x = st.toggle("🕵️ Send Next DM as Secret One-Time View", key=f"sec_{pair_room}")
             with st.container(border=True):
                 for m in msgs_res:
                     if disp_24h and m.get("created_at"):
@@ -986,6 +987,17 @@ elif page == "Inbox":
                     bg = "#262626" if m["sender"] == me else "#1A1A2E"
                     who = "You" if m["sender"] == me else f"@{m['sender']}"
                     tick = (" <span style='color:#38BDF8;'>✓✓ Seen</span>" if m.get("is_read") else " <span style='color:#9CA3AF;'>✓ Sent</span>") if m["sender"] == me else ""
+                    raw_msg = str(m.get("text", ""))
+                    if raw_msg.startswith("[SECRET_1X]"):
+                        secret_body = raw_msg.replace("[SECRET_1X]", "", 1).strip()
+                        if m["sender"] == me:
+                            st.markdown(f"<div style='text-align:right; background:#262626; padding:8px 12px; border-radius:12px; margin-bottom:6px;'><small><b>You</b>{tick}</small><br>🕵️ <i>Secret 1x message sent (waiting to be opened)</i></div>", unsafe_allow_html=True)
+                        else:
+                            if st.button("👁️ Reveal Secret Message (Self-Destructs)", key=f"rev_{m['id']}"):
+                                st.warning(f"🕵️ **Secret Message from @{m['sender']}:** {secret_body}")
+                                supabase.table("messages").delete().eq("id", m["id"]).execute()
+                        continue
+
                     st.markdown(
                         f"<div style='text-align:{align}; background:{bg}; padding:8px 12px; border-radius:12px; margin-bottom:6px;'>"
                         f"<small><b>{who}</b>{tick}</small><br>{m.get('message', '')}</div>",
@@ -1003,7 +1015,9 @@ elif page == "Inbox":
                             dfn = f"dm_{me}_{int(time.time())}.{dm_audio.name.split('.')[-1]}"
                             supabase.storage.from_("media").upload(dfn, dm_audio.read(), {"content-type": dm_audio.type})
                             da_url = supabase.storage.from_("media").get_public_url(dfn)
-                        supabase.table("messages").insert({"sender": me, "receiver": chat_partner, "text": dm_text.strip() or "🎙️ Voice Note", "time": datetime.now().strftime("%I:%M %p"), "is_read": False, "audio_url": da_url}).execute()
+                        final_dm = f"[SECRET_1X] {dm_text.strip()}" if secret_1x and dm_text.strip() else dm_text.strip()
+                        supabase.table("messages").insert({"sender": me, "receiver": chat_partner, "text": final_dm or "🎙️ Voice Note", "audio_url": da_url, "time": datetime.now().strftime("%I:%M %p"), "is_read": False}).execute()
+ 
                         st.rerun()
         else:
             supabase.table("notifications").update({"is_read": True}).eq("recipient", me).eq("is_read", False).execute()
@@ -1031,6 +1045,20 @@ elif page == "Me":
             f"<h3 style='margin:0; color:#000000;'>@{me} • {theme_choice}</h3></div>",
             unsafe_allow_html=True
         )
+        st.markdown("#### ✨ Story Highlights")
+        hl_col1, hl_col2, hl_col3 = st.columns(3)
+        hl_col1.info("🌍 **Travel**")
+        hl_col2.info("🎶 **Music**")
+        hl_col3.info("⚽ **Sports**")
+        with st.expander("➕ Pin a Highlight Note"):
+            hl_cat = st.selectbox("Highlight Circle", ["🌍 Travel", "🎶 Music", "⚽ Sports"], key="hl_cat_sel")
+            hl_note = st.text_input("Highlight Memory / Quote", placeholder="e.g., Best moments from today around the world! ✨", key="hl_note_inp")
+            if st.button("💾 Save Highlight", key="save_hl_btn", use_container_width=True) and hl_note.strip():
+                st.session_state[f"hl_{hl_cat}"] = hl_note.strip()
+                st.toast(f"✨ Saved to {hl_cat} Highlight!")
+        for h_cat in ["🌍 Travel", "🎶 Music", "⚽ Sports"]:
+            if st.session_state.get(f"hl_{h_cat}"):
+                st.caption(f"**{h_cat}:** {st.session_state[f'hl_{h_cat}']}")
 
 
  
