@@ -353,6 +353,13 @@ def render_post(post, prefix, is_pinned=False):
 
             if post.get("repost_of_user"):
                 st.info(f"🔄 **Reposted from @{post['repost_of_user']}:** {post.get('repost_of_text') or ''}")
+                if post.get("audience") == "Close Friends":
+                author_row = next((u for u in all_users if u["username"] == author), {})
+                is_mutual = (author in (my_info.get("following") or [])) and (me in (author_row.get("following") or []))
+                if author != me and me != "steve" and not is_mutual:
+                    return
+                st.caption("💚 **CLOSE FRIENDS ONLY**")
+
             if post.get("is_pinned"):
                 st.caption("📌 **PINNED POST**")
             if author == me or me == "steve":
@@ -832,6 +839,9 @@ elif page == "Create":
             pc1, pc2 = st.columns(2)
             opt1 = pc1.text_input("Option 1")
             opt2 = pc2.text_input("Option 2")
+            post_audience = st.radio("Audience", ["🌍 Public", "💚 Close Friends"], horizontal=True)
+            thread_part2 = st.text_area("🧵 Optional Thread Part 2 (Twitter/X Style)", placeholder="Add a second connected post to start a thread (1/2, 2/2)...")
+
             if st.form_submit_button("🚀 Publish Post", type="primary", use_container_width=True):
                 if caption.strip() or uploaded_file or uploaded_audio or poll_q.strip():
                     media_url, audio_url = None, None
@@ -843,12 +853,28 @@ elif page == "Create":
                         afn = f"audio_{me}_{int(time.time())}.{uploaded_audio.name.split('.')[-1]}"
                         supabase.storage.from_("media").upload(afn, uploaded_audio.read(), {"content-type": uploaded_audio.type})
                         audio_url = supabase.storage.from_("media").get_public_url(afn)
+                        aud_val = "Close Friends" if "Close Friends" in post_audience else "Public"
+                        caption_final = f"🧵 [1/2] {caption.strip()}" if thread_part2.strip() else caption.strip()
+
                     supabase.table("posts").insert({
-                        "username": me, "time": datetime.now().strftime("%I:%M %p"), "text": caption.strip(),
+                        "username": me, "audience": aud_val, "time": datetime.now().strftime("%I:%M %p"), "text": caption_final,
                         "likes": 0, "fire_count": 0, "haha_count": 0, "clap_count": 0, "comments": [],
                         "media_url": media_url, "audio_url": audio_url,
                         "poll_question": poll_q.strip() or None, "poll_opt1": opt1.strip() or None, "poll_opt2": opt2.strip() or None
                     }).execute()
+                    if thread_part2.strip():
+                        supabase.table("posts").insert({
+                            "username": me,
+                            "time": datetime.now().strftime("%H:%M"),
+                            "text": f"🧵 [2/2] {thread_part2.strip()}",
+                            "likes": 0,
+                            "fire_count": 0,
+                            "haha_count": 0,
+                            "clap_count": 0,
+                            "comments": [],
+                            "audience": aud_val
+                        }).execute()
+
                     st.session_state.draft_caption = ""
                     st.session_state.active_page = "Home"
                     st.rerun()
