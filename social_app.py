@@ -519,7 +519,7 @@ def render_post(post, prefix, is_pinned=False):
                     }).execute()
                     send_notification(author, me, f"@{me} reposted 🔄 your post!")
                     st.rerun()
-                 with st.expander("🎬 Stitch / Quote Reply"):
+                with st.expander("🎬 Stitch / Quote Reply"):
                     stitch_txt = st.text_input("Add your reaction / stitch reply", key=f"st_txt_{prefix}_{post_id}", placeholder="React or reply with your own take...")
                     if st.button("🚀 Post Stitch", key=f"st_btn_{prefix}_{post_id}", type="primary", use_container_width=True):
                         if stitch_txt.strip():
@@ -536,6 +536,7 @@ def render_post(post, prefix, is_pinned=False):
                             }).execute()
                             send_notification(author, me, f"@{me} stitched your post! 🎬")
                             st.rerun()
+ 
 
                 if c_tip.button("🎁10", key=f"tip_{prefix}_{post_id}", help="Tip 10 SteveCoins", use_container_width=True):
                     if my_coins >= 10:
